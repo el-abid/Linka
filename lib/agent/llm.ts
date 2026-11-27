@@ -1,3 +1,5 @@
+import { activityNote, observe } from "./activity";
+
 type ChatMessage = {
   role: "system" | "user" | "assistant";
   content: string;
@@ -27,7 +29,23 @@ export async function chatCompletion(
 ): Promise<string | null> {
   const apiKey = process.env.NVIDIA_API_KEY;
   if (!apiKey) return null;
+  const response = await observe(
+    "model",
+    "nvidia_chat",
+    () => requestCompletion(apiKey, messages, options),
+    {
+      summarise: (value) => ({ outcome: value ? "ok" : "unavailable" }),
+    }
+  );
+  if (!response) activityNote("fallback", "nvidia_unavailable");
+  return response;
+}
 
+async function requestCompletion(
+  apiKey: string,
+  messages: ChatMessage[],
+  options: ChatOptions
+) {
   const controller = new AbortController();
   const timeout = setTimeout(
     () => controller.abort(),
@@ -51,8 +69,7 @@ export async function chatCompletion(
     });
 
     if (!response.ok) {
-      const body = await response.text().catch(() => "");
-      console.warn(`[llm] ${response.status} ${body.slice(0, 160)}`);
+      console.warn(`[llm] HTTP ${response.status}`);
       return null;
     }
 

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { PoolClient } from "pg";
 import { ensureDb, pool } from "../db.ts";
 import { network, stationById, validateNetwork } from "./network.ts";
@@ -54,6 +55,9 @@ const schema = `
     notify boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (user_id, origin, destination, preference)
   );
+  ALTER TABLE mobility_saved_journeys ADD COLUMN IF NOT EXISTS avoid_lines text[] NOT NULL DEFAULT '{}';
+  ALTER TABLE mobility_saved_journeys ADD COLUMN IF NOT EXISTS avoid_stations text[] NOT NULL DEFAULT '{}';
+  ALTER TABLE mobility_saved_journeys ADD COLUMN IF NOT EXISTS alternative smallint NOT NULL DEFAULT 0 CHECK (alternative BETWEEN 0 AND 2);
   CREATE TABLE IF NOT EXISTS mobility_favourites (
     user_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     station text NOT NULL REFERENCES mobility_stations(id),
@@ -77,16 +81,17 @@ const schema = `
 `;
 
 async function transaction<T>(
-  operation: (client: PoolClient) => Promise<T>
+  operation: (client: PoolClient) => Promise<T>,
+  readOnly = false
 ): Promise<T> {
   const client = await pool.connect();
   try {
-    await client.query("BEGIN");
+    await client.query(readOnly ? "BEGIN READ ONLY" : "BEGIN");
     const result = await operation(client);
     await client.query("COMMIT");
     return result;
   } catch (error) {
-    await client.query("ROLLBACK");
+    await client.query("ROLLBACK").catch(() => {});
     throw error;
   } finally {
     client.release();
@@ -152,15 +157,24 @@ const incidentFields = `id, line, station, end_station AS "endStation", effect, 
 
 export async function networkStatus() {
   await ensureMobilityDb();
-  const { rows: incidents } = await pool.query<Incident>(`
+  const { rows: incidents } = await transaction(
+    (client) =>
+      client.query<Incident>(`
     SELECT ${incidentFields} FROM mobility_incidents
     WHERE resolved_at IS NULL AND (expires_at IS NULL OR expires_at > now()) ORDER BY id
-  `);
+  `),
+    true
+  );
+  const revision = incidents.length
+    ? createHash("sha256")
+        .update(
+          incidents.map(({ id, revision }) => `${id}.${revision}`).join("|")
+        )
+        .digest("hex")
+        .slice(0, 16)
+    : null;
   return {
-    version: [
-      network.version,
-      ...incidents.map(({ id, revision }) => `${id}.${revision}`),
-    ].join("|"),
+    version: revision ? `${network.version}|${revision}` : network.version,
     checkedAt: new Date().toISOString(),
     source: "simulation" as const,
     incidents: incidents.map((incident) => ({
@@ -172,6 +186,19 @@ export async function networkStatus() {
 }
 
 export type NetworkStatus = Awaited<ReturnType<typeof networkStatus>>;
+
+export async function readPublishedIncident(
+  id: number
+): Promise<Incident | null> {
+  await ensureMobilityDb();
+  return transaction(async (client) => {
+    const { rows } = await client.query<Incident>(
+      `SELECT ${incidentFields} FROM mobility_incidents WHERE id=$1 AND published`,
+      [id]
+    );
+    return rows[0] ?? null;
+  }, true);
+}
 
 export async function writeIncident(
   actor: number,
@@ -368,14 +395,19 @@ export async function towerOverview() {
 }
 
 export type TowerOverview = Awaited<ReturnType<typeof towerOverview>>;
-export type SavedJourney = {
+export type SavedJourney = PlanInput & {
   id: number;
   name: string;
-  from: string;
-  to: string;
-  preference: PlanInput["preference"];
+  alternative: number;
   notify: boolean;
 };
+const savedFields = `id, name, origin AS "from", destination AS "to", preference, notify,
+  avoid_lines AS "avoidLines", avoid_stations AS "avoidStations", alternative`;
+
+export function savedBaseline(saved: SavedJourney) {
+  const { journeys } = planJourney(saved, [], saved.alternative ? 3 : 1);
+  return journeys[saved.alternative] ?? journeys[0];
+}
 export type MobilityPreferences = {
   accessibility: boolean;
   history: boolean;
@@ -412,7 +444,7 @@ export async function passengerSpace(user: number) {
     complaints,
   ] = await Promise.all([
     pool.query<SavedJourney>(
-      `SELECT id, name, origin AS "from", destination AS "to", preference, notify
+      `SELECT ${savedFields}
       FROM mobility_saved_journeys WHERE user_id=$1 ORDER BY created_at DESC`,
       [user]
     ),
@@ -461,7 +493,7 @@ export async function passengerSpace(user: number) {
   const preferences = settings.rows[0] ?? defaultPreferences;
   const read = new Set(reads.rows.map((row) => row.notice));
   const journeys = saved.rows.map((savedJourney) => {
-    const baseline = planJourney(savedJourney, [], 1).journeys[0];
+    const baseline = savedBaseline(savedJourney);
     return {
       ...savedJourney,
       affected: !!baseline && affectsJourney(baseline, status.incidents),
@@ -476,7 +508,8 @@ export async function passengerSpace(user: number) {
           item.baseline &&
           affectsJourney(item.baseline, [incident])
       );
-      if (!preferences.notifications || !journey) return [];
+      if (!preferences.notifications || !incident.published || !journey)
+        return [];
       return [
         {
           id: `incident-${incident.id}-${incident.revision}`,
@@ -532,24 +565,80 @@ export async function passengerSpace(user: number) {
 
 export type PassengerSpace = Awaited<ReturnType<typeof passengerSpace>>;
 
+export async function readAssistanceData(user: number) {
+  await ensureMobilityDb();
+  const [saved, favourites, settings, reads, status, resolutions] =
+    await Promise.all([
+      pool.query<SavedJourney>(
+        `SELECT ${savedFields}
+      FROM mobility_saved_journeys WHERE user_id=$1 AND notify ORDER BY created_at DESC LIMIT 50`,
+        [user]
+      ),
+      pool.query<{ station: string }>(
+        "SELECT station FROM mobility_favourites WHERE user_id=$1 ORDER BY created_at DESC LIMIT 50",
+        [user]
+      ),
+      pool.query<{ notifications: boolean }>(
+        "SELECT notifications FROM mobility_user_preferences WHERE user_id=$1",
+        [user]
+      ),
+      pool.query<{ notice: string }>(
+        "SELECT notice FROM mobility_notification_reads WHERE user_id=$1 AND notice LIKE 'incident-%'",
+        [user]
+      ),
+      networkStatus(),
+      pool.query<Incident>(`SELECT ${incidentFields} FROM mobility_incidents
+      WHERE published AND resolved_at > now()-interval '48 hours' ORDER BY resolved_at DESC LIMIT 30`),
+    ]);
+  return {
+    enabled:
+      settings.rows[0]?.notifications ?? defaultPreferences.notifications,
+    saved: saved.rows,
+    favourites: favourites.rows.map(({ station }) => station),
+    read: new Set(reads.rows.map(({ notice }) => notice)),
+    incidents: [...status.incidents, ...resolutions.rows],
+    version: status.version,
+  };
+}
+
+export async function recordAssistanceRead(user: number, notice: string) {
+  await pool.query(
+    "INSERT INTO mobility_notification_reads (user_id, notice) VALUES ($1,$2) ON CONFLICT DO NOTHING",
+    [user, notice]
+  );
+}
+
 export async function writeSaved(
   user: number,
   plan: PlanInput,
   name: string,
-  notify: boolean
+  notify: boolean,
+  alternative: number
 ) {
   await ensureMobilityDb();
   return transaction(async (client) => {
     await client.query("SELECT pg_advisory_xact_lock(20261128, $1)", [user]);
     const { rows } = await client.query<{ id: number }>(
       `
-      INSERT INTO mobility_saved_journeys (user_id, name, origin, destination, preference, notify)
-      SELECT $1,$2,$3,$4,$5,$6 WHERE (SELECT count(*) FROM mobility_saved_journeys WHERE user_id=$1) < 30
+      INSERT INTO mobility_saved_journeys (user_id, name, origin, destination, preference, notify, avoid_lines, avoid_stations, alternative)
+      SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9 WHERE (SELECT count(*) FROM mobility_saved_journeys WHERE user_id=$1) < 30
         OR EXISTS (SELECT 1 FROM mobility_saved_journeys WHERE user_id=$1 AND origin=$3 AND destination=$4 AND preference=$5)
-      ON CONFLICT (user_id, origin, destination, preference) DO UPDATE SET name=EXCLUDED.name, notify=EXCLUDED.notify
+      ON CONFLICT (user_id, origin, destination, preference) DO UPDATE SET
+        name=EXCLUDED.name, notify=EXCLUDED.notify, avoid_lines=EXCLUDED.avoid_lines,
+        avoid_stations=EXCLUDED.avoid_stations, alternative=EXCLUDED.alternative
       RETURNING id
     `,
-      [user, name, plan.from, plan.to, plan.preference, notify]
+      [
+        user,
+        name,
+        plan.from,
+        plan.to,
+        plan.preference,
+        notify,
+        plan.avoidLines ?? [],
+        plan.avoidStations ?? [],
+        alternative,
+      ]
     );
     return rows[0]?.id ?? null;
   });

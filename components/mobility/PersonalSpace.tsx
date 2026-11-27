@@ -9,6 +9,7 @@ import {
   type MobilityLabel,
 } from "@/content/mobility";
 import { stationById } from "@/lib/mobility/network";
+import { journeyUrl } from "@/lib/mobility/conversation-types";
 import type {
   MobilityPreferences,
   Notice,
@@ -138,7 +139,7 @@ export function PersonalSpace({ locale }: { locale: Locale }) {
     }
   }
   const route = (item: SavedJourney) =>
-    `/${locale}/journey?from=${item.from}&to=${item.to}&preference=${item.preference}`;
+    journeyUrl(locale, item, item.alternative);
   const frequency = new Map<
     string,
     { from: string; to: string; count: number }

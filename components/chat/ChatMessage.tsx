@@ -1,5 +1,7 @@
 import type { Dict, Locale } from "@/content/dictionary";
 import type { ChatMessageItem } from "./chat-types";
+import { ChatJourney } from "./ChatJourney";
+import type { ConversationalJourney } from "@/lib/mobility/conversation-types";
 
 const dateTags: Record<Locale, string> = {
   fr: "fr-FR",
@@ -22,6 +24,7 @@ export function ChatMessage({
   locale,
   onSubmitCsat,
   onDismissAlert,
+  onSelectJourney,
 }: {
   message: ChatMessageItem;
   dict: Dict;
@@ -32,6 +35,7 @@ export function ChatMessage({
     score: number
   ) => void;
   onDismissAlert: (messageId: number, signalId: number) => void;
+  onSelectJourney: (itinerary: ConversationalJourney, index: number) => void;
 }) {
   return (
     <div
@@ -96,6 +100,14 @@ export function ChatMessage({
         </>
       ) : (
         message.text
+      )}
+
+      {message.itinerary && (
+        <ChatJourney
+          locale={locale}
+          itinerary={message.itinerary}
+          onSelect={onSelectJourney}
+        />
       )}
 
       {message.ticket ? (

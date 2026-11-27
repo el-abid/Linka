@@ -10,6 +10,7 @@ import {
 } from "@/content/mobility";
 import { Icon } from "@/components/ui/Icon";
 import {
+  lineById,
   lines,
   network,
   stationById,
@@ -23,6 +24,7 @@ import {
   type PlanInput,
 } from "@/lib/mobility/routing";
 import type { PassengerSpace } from "@/lib/mobility/store";
+import { journeyUrl } from "@/lib/mobility/conversation-types";
 import {
   activeJourneyKey,
   formatTime,
@@ -47,6 +49,7 @@ type Tracking = {
   paused: boolean;
   key: string;
   version: string;
+  completed?: string[];
 };
 
 function remaining(journey: Journey, current: string): Journey {
@@ -87,15 +90,6 @@ function remaining(journey: Journey, current: string): Journey {
     ),
     transfers: legs.filter((leg) => leg.kind === "transfer").length,
   };
-}
-
-function itineraryPath(locale: Locale, input: PlanInput) {
-  const query = new URLSearchParams({
-    from: input.from,
-    to: input.to,
-    preference: input.preference,
-  });
-  return `/${locale}/journey?${query}`;
 }
 
 export function StatusPanel({
@@ -230,7 +224,15 @@ export function RouteTimeline({
   );
 }
 
-function SaveJourney({ locale, input }: { locale: Locale; input: PlanInput }) {
+export function SaveJourney({
+  locale,
+  input,
+  alternative = 0,
+}: {
+  locale: Locale;
+  input: PlanInput;
+  alternative?: number;
+}) {
   const t = (label: MobilityLabel) => mobilityText(locale, label);
   const [feedback, setFeedback] = useState<
     "success" | "failure" | "signInSave" | "serviceOffline"
@@ -245,6 +247,7 @@ function SaveJourney({ locale, input }: { locale: Locale; input: PlanInput }) {
         ...input,
         name: form.get("name"),
         notify: true,
+        alternative,
       });
       setFeedback("success");
     } catch (error) {
@@ -281,7 +284,7 @@ function SaveJourney({ locale, input }: { locale: Locale; input: PlanInput }) {
           {t(feedback)}{" "}
           {feedback === "signInSave" && (
             <Link
-              href={`/login?next=${encodeURIComponent(itineraryPath(locale, input))}`}
+              href={`/login?next=${encodeURIComponent(journeyUrl(locale, input, alternative))}`}
             >
               {t("signIn")}
             </Link>
@@ -336,6 +339,16 @@ export function JourneyPlanner({
     const requestedPreference = preferences.find(
       (item) => item === query.get("preference")
     );
+    const requestedAvoid = [
+      ...new Set(query.getAll("avoid").slice(0, 6)),
+    ].flatMap((id) => {
+      const line = lineById.get(id);
+      return line ? [line.id] : [];
+    });
+    const requestedAlternative = Number(query.get("alternative"));
+    const requestedAvoidStations = [
+      ...new Set(query.getAll("avoidStation").slice(0, 20)),
+    ].filter((id) => stationById.has(id));
     if (stationById.has(start)) setFrom(start);
     if (stationById.has(end)) setTo(end);
     if (requestedPreference) setPreference(requestedPreference);
@@ -345,7 +358,11 @@ export function JourneyPlanner({
       stationById.has(saved.current) &&
       (!start || start === saved.input.from) &&
       (!end || end === saved.input.to) &&
-      (!requestedPreference || requestedPreference === saved.input.preference);
+      (!requestedPreference ||
+        requestedPreference === saved.input.preference) &&
+      !query.has("alternative") &&
+      !query.has("avoid") &&
+      !query.has("avoidStation");
     if (restore) {
       setTracking(saved);
       setPlan(saved.input);
@@ -357,10 +374,21 @@ export function JourneyPlanner({
       return;
     }
     if (stationById.has(start) && stationById.has(end)) {
+      setAvoidLines(requestedAvoid);
+      setAvoidStation(requestedAvoidStations[0] ?? "");
+      setAlternative(
+        Number.isInteger(requestedAlternative) &&
+          requestedAlternative >= 0 &&
+          requestedAlternative <= 2
+          ? requestedAlternative
+          : 0
+      );
       setPlan({
         from: start,
         to: end,
         preference: requestedPreference ?? "fastest",
+        avoidLines: requestedAvoid,
+        avoidStations: requestedAvoidStations,
       });
     } else if (!requestedPreference) {
       let cancelled = false;
@@ -408,6 +436,14 @@ export function JourneyPlanner({
     ? ((impacting.length && !showOriginal ? alternativeFromHere : base) ?? base)
     : ((showOriginal ? base : selected) ??
       (impacting.length ? base : undefined));
+  const routeAvailable = Boolean(route);
+  useEffect(() => {
+    if (!routeAvailable) return;
+    const anchor = window.location.hash.slice(1);
+    if (anchor === "journey-map" || anchor === "journey-actions") {
+      document.getElementById(anchor)?.scrollIntoView({ block: "start" });
+    }
+  }, [routeAvailable]);
 
   function updateTracking(value: Tracking | null) {
     setTracking(value);
@@ -432,7 +468,7 @@ export function JourneyPlanner({
     setRecent(nextRecent);
     storeSession(recentStationsKey, nextRecent);
     if (compact) {
-      window.location.assign(itineraryPath(locale, input));
+      window.location.assign(journeyUrl(locale, input));
       return;
     }
     setInitializing(true);
@@ -583,7 +619,7 @@ export function JourneyPlanner({
         {compact && (
           <Link
             className="mob-example"
-            href={itineraryPath(locale, {
+            href={journeyUrl(locale, {
               from: "t3-casa-port",
               to: "bw1-sidi-maarouf",
               preference: "fastest",
@@ -636,13 +672,25 @@ export function JourneyPlanner({
             </section>
           )}
           {tracking && (
-            <section className="mob-card mob-companion" data-reveal>
+            <section
+              className="mob-card mob-companion"
+              id="journey-actions"
+              data-reveal
+            >
               <span className="mob-tag">{t("manual")}</span>
               <h2>{t("companion")}</h2>
               <p>
                 {t("current")} ·{" "}
                 <strong>{stationName(tracking.current, locale)}</strong>
               </p>
+              {!!tracking.completed?.length && (
+                <p className="mob-muted">
+                  {t("completed")} ·{" "}
+                  {tracking.completed
+                    .map((id) => stationName(id, locale))
+                    .join(" → ")}
+                </p>
+              )}
               {next && (
                 <p>
                   <strong>{stationName(next, locale)}</strong>
@@ -656,6 +704,13 @@ export function JourneyPlanner({
                       updateTracking({
                         ...tracking,
                         journey: alternativeFromHere,
+                        completed: [
+                          ...(tracking.completed ?? []),
+                          ...tracking.journey.stations.slice(
+                            0,
+                            tracking.journey.stations.indexOf(tracking.current)
+                          ),
+                        ],
                         version,
                         paused: false,
                       });
@@ -748,7 +803,7 @@ export function JourneyPlanner({
                 )}
               </p>
               {!tracking && selected && !showOriginal && (
-                <div className="mob-inline">
+                <div className="mob-inline" id="journey-actions">
                   <button
                     className="mob-button mob-primary"
                     onClick={() =>
@@ -768,16 +823,19 @@ export function JourneyPlanner({
                     key={`${plan.from}:${plan.to}`}
                     locale={locale}
                     input={plan}
+                    alternative={alternative}
                   />
                 </div>
               )}
               <RouteTimeline journey={route} locale={locale} />
-              <NetworkMap
-                locale={locale}
-                journey={route}
-                impacts={impacts}
-                showDirectory={false}
-              />
+              <div id="journey-map">
+                <NetworkMap
+                  locale={locale}
+                  journey={route}
+                  impacts={impacts}
+                  showDirectory={false}
+                />
+              </div>
             </section>
           )}
         </>

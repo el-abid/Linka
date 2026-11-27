@@ -112,7 +112,7 @@ export const network = {
   },
 };
 
-function normalize(value: string) {
+export function normalizeStationText(value: string) {
   return value
     .normalize("NFKD")
     .toLowerCase()
@@ -126,7 +126,7 @@ function normalize(value: string) {
 
 const searchIndex = stations.map((station) => ({
   station,
-  names: [station.fr, station.ar, ...station.aliases].map(normalize),
+  names: [station.fr, station.ar, ...station.aliases].map(normalizeStationText),
 }));
 
 export function findStations(
@@ -134,7 +134,7 @@ export function findStations(
   limit = 12,
   boardableOnly = false
 ): Station[] {
-  const key = normalize(query);
+  const key = normalizeStationText(query);
   const tokens = key.split(" ");
   return searchIndex
     .flatMap(({ station, names }) => {

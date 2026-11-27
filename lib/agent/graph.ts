@@ -4,6 +4,7 @@ import {
   START,
   StateGraph,
   interrupt,
+  isGraphInterrupt,
 } from "@langchain/langgraph";
 import { PostgresSaver } from "@langchain/langgraph-checkpoint-postgres";
 
@@ -13,6 +14,13 @@ import { chatCompletion, chatJSON, llmEnabled } from "./llm";
 import { executeSupport, planSupport } from "./support";
 import { normalize, type KnowledgeDoc } from "./corpus";
 import { retrieveHybrid, routeDocuments } from "./retrieval";
+import { activityNote, observe } from "./activity";
+import { mobilityAction, respondToMobility } from "./mobility-assistant";
+import {
+  readJourneyContext,
+  type ConversationalJourney,
+  type JourneyContext,
+} from "@/lib/mobility/conversation-types";
 import {
   createTicket,
   formatDeadline,
@@ -47,6 +55,12 @@ const AgentState = Annotation.Root({
     default: () => null,
   }),
   intent: Annotation<Intent>(),
+  mobility: Annotation<ReturnType<typeof mobilityAction>>(),
+  journeyContext: Annotation<JourneyContext>({
+    reducer: (_current, next) => next,
+    default: () => readJourneyContext(null),
+  }),
+  itinerary: Annotation<ConversationalJourney | null>(),
   confidence: Annotation<number>(),
   theme: Annotation<string>({
     reducer: (_current, next) => next,
@@ -184,6 +198,8 @@ async function supervisor(state: AgentStateType) {
     sources: [] as Source[],
     ticket: null,
     decision: null,
+    mobility: undefined,
+    itinerary: null,
   };
 
   if (state.intentHint === "complaint") {
@@ -195,7 +211,18 @@ async function supervisor(state: AgentStateType) {
     };
   }
 
+  const mobility = mobilityAction(state.query, state.journeyContext);
+  if (mobility)
+    return {
+      ...lexical,
+      ...reset,
+      mobility,
+      intent: "support" as const,
+      confidence: 1,
+    };
+
   if (!llmEnabled()) {
+    activityNote("fallback", "rules_classification");
     return { ...rules, ...lexical, ...reset };
   }
 
@@ -239,6 +266,7 @@ Réponds uniquement par un JSON valide, sans texte autour :
             : null;
 
   if (!intent) {
+    activityNote("fallback", "rules_classification");
     return { ...rules, ...lexical, ...reset };
   }
 
@@ -321,15 +349,40 @@ function isYesNoQuestion(query: string): boolean {
 }
 
 async function knowledge(state: AgentStateType) {
+  const retrieve = () =>
+    observe(
+      "rag",
+      "retrieve_hybrid",
+      () => retrieveHybrid(state.query, state.locale),
+      {
+        summarise: (result) => ({
+          count: result.hits.length,
+          sourceIds: result.hits.map((hit) => hit.doc.id),
+        }),
+      }
+    );
   if (llmEnabled()) {
-    const routing = await routeDocuments(state.query, state.locale);
+    const routing = await observe(
+      "rag",
+      "route_documents",
+      () => routeDocuments(state.query, state.locale),
+      {
+        summarise: (result) =>
+          result.status === "selected"
+            ? {
+                count: result.docs.length,
+                sourceIds: result.docs.map((doc) => doc.id),
+              }
+            : { count: 0 },
+      }
+    );
 
     if (routing.status === "selected") {
       return answerFromDocs(state, routing.docs);
     }
 
     if (routing.status === "none") {
-      const retrieval = await retrieveHybrid(state.query, state.locale);
+      const retrieval = await retrieve();
       const strongLexical = (retrieval.hits[0]?.lexicalScore ?? 0) >= 4;
 
       if (strongLexical && isYesNoQuestion(state.query)) {
@@ -340,7 +393,7 @@ async function knowledge(state: AgentStateType) {
     }
   }
 
-  const retrieval = await retrieveHybrid(state.query, state.locale);
+  const retrieval = await retrieve();
 
   if (retrieval.hits.length === 0) {
     let reply: string = texts.fallback[state.locale];
@@ -429,16 +482,18 @@ async function complaint(state: AgentStateType) {
 
   const draft = texts.draft[state.locale](state.query, provisionalNumber);
 
-  const ticket = await createTicket({
-    priority,
-    theme,
-    sentiment,
-    locale: state.locale,
-    threadId: state.sessionId,
-    query: state.query,
-    draft: draft.replace(provisionalNumber, "à confirmer"),
-    userId: state.userId ?? null,
-  });
+  const ticket = await observe("tool", "create_ticket", () =>
+    createTicket({
+      priority,
+      theme,
+      sentiment,
+      locale: state.locale,
+      threadId: state.sessionId,
+      query: state.query,
+      draft: draft.replace(provisionalNumber, "à confirmer"),
+      userId: state.userId ?? null,
+    })
+  );
 
   const deadline = formatDeadline(ticket.slaDeadline, state.locale);
   let draftText = texts.draft[state.locale](state.query, ticket.number);
@@ -508,12 +563,26 @@ async function hitl(state: AgentStateType) {
 }
 
 async function support(state: AgentStateType) {
+  if (state.mobility) {
+    const answer = await respondToMobility(
+      state.mobility,
+      state.query,
+      state.locale,
+      state.journeyContext
+    );
+    return {
+      reply: answer.reply,
+      journeyContext: answer.context,
+      itinerary: answer.itinerary ?? null,
+    };
+  }
   const plan = await planSupport(state.query, Boolean(state.userId));
-  const outcome = await executeSupport(
-    plan,
-    state.userId ?? null,
-    state.locale
-  );
+  const execute = () =>
+    executeSupport(plan, state.userId ?? null, state.locale);
+  const outcome =
+    plan.tool === "none"
+      ? await execute()
+      : await observe("tool", plan.tool, execute);
 
   let reply = outcome.fallback;
   const published = Boolean(
@@ -565,12 +634,35 @@ async function buildGraph() {
   await checkpointer.setup();
 
   return new StateGraph(AgentState)
-    .addNode("supervisor", supervisor)
-    .addNode("knowledge", knowledge)
-    .addNode("complaint", complaint)
-    .addNode("hitl", hitl)
-    .addNode("support", support)
-    .addNode("conversation", conversation)
+    .addNode("supervisor", (state) =>
+      observe("agent", "supervisor", () => supervisor(state))
+    )
+    .addNode("knowledge", (state) =>
+      observe("agent", "knowledge", () => knowledge(state), {
+        parent: "supervisor",
+      })
+    )
+    .addNode("complaint", (state) =>
+      observe("agent", "complaint", () => complaint(state), {
+        parent: "supervisor",
+      })
+    )
+    .addNode("hitl", (state) =>
+      observe("step", "human_review", () => hitl(state), {
+        parent: "complaint",
+        waiting: isGraphInterrupt,
+      })
+    )
+    .addNode("support", (state) =>
+      observe("agent", "support", () => support(state), {
+        parent: "supervisor",
+      })
+    )
+    .addNode("conversation", (state) =>
+      observe("agent", "conversation", () => conversation(state), {
+        parent: "supervisor",
+      })
+    )
     .addEdge(START, "supervisor")
     .addConditionalEdges("supervisor", route, {
       knowledge: "knowledge",

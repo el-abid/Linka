@@ -7,6 +7,13 @@ import { getCurrentUser, isAdmin } from "@/lib/auth/session";
 import { agentTexts, getGraph } from "@/lib/agent/graph";
 import { addTicketMessage, getTicket } from "@/lib/agent/tickets";
 import type { Ticket } from "@/lib/agent/types";
+import { Activity, observe } from "@/lib/agent/activity";
+import { mobilityAction } from "@/lib/agent/mobility-assistant";
+import {
+  readJourneyContext,
+  type ConversationalJourney,
+  type JourneyContext,
+} from "@/lib/mobility/conversation-types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,6 +23,9 @@ type GraphValues = {
   sources?: { id: string; title: string; source: string }[];
   ticket?: Ticket | null;
   intent?: string;
+  mobility?: string | null;
+  journeyContext?: JourneyContext;
+  itinerary?: ConversationalJourney | null;
 };
 
 const encoder = new TextEncoder();
@@ -62,14 +72,19 @@ export async function POST(request: NextRequest) {
   const requestedTicket =
     typeof body?.ticketNumber === "string" ? body.ticketNumber : null;
 
-  if (!message) {
+  if (!message || message.length > 4_000) {
     return Response.json({ error: "message_required" }, { status: 400 });
   }
 
   const currentUser = await getCurrentUser();
+  const journeyContext = readJourneyContext(body?.journeyContext);
+  const activity = new Activity("chat");
 
   let activeTicket: Ticket | null = null;
-  if (requestedTicket) {
+  if (
+    requestedTicket &&
+    (intentHint || !mobilityAction(message, journeyContext))
+  ) {
     const candidate = await getTicket(requestedTicket);
     const allowed =
       candidate &&
@@ -83,12 +98,6 @@ export async function POST(request: NextRequest) {
       (candidate.status === "pending" || candidate.status === "in_progress")
     ) {
       activeTicket = candidate;
-      await addTicketMessage({
-        ticketNumber: candidate.number,
-        role: "user",
-        body: message,
-        authorEmail: currentUser?.email ?? "usager",
-      });
     }
   }
 
@@ -113,6 +122,7 @@ export async function POST(request: NextRequest) {
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       let closed = false;
+      let outcome: "completed" | "waiting" | "failed" = "completed";
 
       const send = (event: string, data: unknown) => {
         if (closed) return;
@@ -122,18 +132,40 @@ export async function POST(request: NextRequest) {
           closed = true;
         }
       };
+      const sendReply = (reply: string) =>
+        activity.run(() =>
+          observe(
+            "step",
+            "stream_response",
+            async () => {
+              for (const chunk of chunkText(reply)) {
+                if (closed) return false;
+                send("token", { text: chunk });
+                await sleep(22);
+              }
+              return !closed;
+            },
+            { summarise: (sent) => ({ outcome: sent ? "ok" : "unavailable" }) }
+          )
+        );
 
       try {
-        send("meta", { sessionId, locale });
+        send("meta", { sessionId, locale, correlationId: activity.id });
 
-        if (directReply) {
-          for (const chunk of chunkText(directReply)) {
-            send("token", { text: chunk });
-            await sleep(22);
-          }
-          if (activeTicket) {
-            send("ticket", { ticket: activeTicket });
-          }
+        if (directReply && activeTicket) {
+          const number = activeTicket.number;
+          await activity.run(() =>
+            observe("tool", "add_ticket_message", () =>
+              addTicketMessage({
+                ticketNumber: number,
+                role: "user",
+                body: message,
+                authorEmail: currentUser?.email ?? "usager",
+              })
+            )
+          );
+          await sendReply(directReply);
+          send("ticket", { ticket: activeTicket });
           send("done", { intent: "support" });
           return;
         }
@@ -142,34 +174,47 @@ export async function POST(request: NextRequest) {
         let values: GraphValues;
 
         try {
-          values = (await graph.invoke(
-            {
-              query: message,
-              locale,
-              sessionId: threadId,
-              userId: currentUser?.id ?? null,
-              intentHint,
-            },
-            config
+          values = (await activity.run(() =>
+            graph.invoke(
+              {
+                query: message,
+                locale,
+                sessionId: threadId,
+                userId: currentUser?.id ?? null,
+                intentHint,
+                journeyContext,
+              },
+              config
+            )
           )) as GraphValues;
         } catch (error) {
           if (!isGraphInterrupt(error)) throw error;
+          outcome = "waiting";
           const interrupted = (await graph.getState(config)) as {
             values: GraphValues;
           };
           values = interrupted.values;
+          if (values.ticket?.status === "pending") outcome = "waiting";
           send("hitl", { ticket: values.ticket ?? null });
         }
 
         const reply = values.reply ?? agentTexts.fallback[locale];
+        if (
+          values.ticket?.status === "pending" &&
+          values.intent === "complaint"
+        )
+          outcome = "waiting";
 
-        for (const chunk of chunkText(reply)) {
-          send("token", { text: chunk });
-          await sleep(22);
-        }
+        await sendReply(reply);
 
         if (values.sources?.length) {
           send("sources", { sources: values.sources });
+        }
+        if (values.mobility && values.journeyContext) {
+          send("mobility", {
+            context: values.journeyContext,
+            itinerary: values.itinerary,
+          });
         }
 
         if (values.ticket) {
@@ -177,10 +222,12 @@ export async function POST(request: NextRequest) {
         }
 
         send("done", { intent: values.intent ?? "unknown" });
-      } catch (error) {
-        console.error("[chat] agent error", error);
+      } catch {
+        outcome = "failed";
+        console.error("[chat] agent error", activity.id);
         send("error", { message: "agent_error" });
       } finally {
+        await activity.finish(closed ? "failed" : outcome);
         if (!closed) {
           try {
             controller.close();
@@ -197,6 +244,7 @@ export async function POST(request: NextRequest) {
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-cache, no-transform",
       Connection: "keep-alive",
+      "X-Correlation-Id": activity.id,
     },
   });
 }
