@@ -444,6 +444,14 @@ const PERSONAS: Record<
     topics: "les ports, les traversées, les accès voyageurs et l'assistance",
     avoid: "Tu ne parles pas des bus, du tramway ni des aéroports.",
   },
+  private: {
+    name: "Transports privés",
+    scope: "des taxis, VTC et chauffeurs privés",
+    topics:
+      "les taxis, les VTC, les chauffeurs privés et les trajets à la demande",
+    avoid:
+      "Tu ne parles pas des réseaux publics, des trains, des aéroports ni des ports.",
+  },
 };
 
 const GREETINGS: Record<ProviderId, Record<Locale, string>> = {
@@ -468,11 +476,17 @@ const GREETINGS: Record<ProviderId, Record<Locale, string>> = {
     ar: "مرحبًا، أنا مساعد موانئ المغرب. يمكنني مساعدتك في الموانئ والرحلات البحرية ومداخل المسافرين.",
     en: "Hello, I am the Morocco Ports assistant. I can help with ports, crossings and passenger access.",
   },
+  private: {
+    fr: "Bonjour, les transports privés arrivent bientôt dans CasaMove.",
+    ar: "مرحبًا، النقل الخاص سيصل قريبًا إلى كازاموف.",
+    en: "Hello, private transport is coming soon to CasaMove.",
+  },
 };
 
 async function conversation(state: AgentStateType) {
   const persona = PERSONAS[state.provider] ?? PERSONAS.tram;
-  let reply: string = GREETINGS[state.provider]?.[state.locale] ?? texts.greeting[state.locale];
+  let reply: string =
+    GREETINGS[state.provider]?.[state.locale] ?? texts.greeting[state.locale];
 
   if (llmEnabled()) {
     const generated = await chatCompletion(

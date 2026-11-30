@@ -95,6 +95,7 @@ export function AdminQueuePanel({
           <option value="train">ONCF</option>
           <option value="air">Aéroports</option>
           <option value="port">Ports</option>
+          <option value="private">Privé</option>
         </select>
         <select
           className="adm-filter"

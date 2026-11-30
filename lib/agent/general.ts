@@ -215,4 +215,5 @@ export const AGENT_CARDS: Record<
   train: { name: "ONCF", operator: "Office National des Chemins de Fer", capabilities: ["information"] },
   air: { name: "Aéroports du Maroc", operator: "ONDA · Royal Air Maroc", capabilities: ["information"] },
   port: { name: "Ports du Maroc", operator: "ANP · Marsa Maroc", capabilities: ["information"] },
+  private: { name: "Transports privés", operator: "Taxis · VTC · Chauffeurs", capabilities: [] },
 };

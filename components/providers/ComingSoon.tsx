@@ -11,6 +11,7 @@ const icons = {
   train: "train",
   air: "plane",
   port: "ship",
+  private: "car",
 } as const;
 
 export function ComingSoon({

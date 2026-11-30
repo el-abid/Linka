@@ -11,9 +11,9 @@ const texts = {
     "All your transport, one entry point.",
   ],
   subtitle: [
-    "Tramway, bus, train, aérien et maritime. Choisissez un mode, l’assistant s’occupe du reste.",
-    "الطرامواي، الحافلة، القطار، الجوي والبحري. اختر وسيلتك ودع المساعد يتكفل بالباقي.",
-    "Tram, bus, train, air and sea. Pick a mode and let the assistant handle the rest.",
+    "Tramway, bus, train, aérien, maritime et transport privé. Choisissez un mode, l’assistant s’occupe du reste.",
+    "الطرامواي، الحافلة، القطار، الجوي، البحري والنقل الخاص. اختر وسيلتك ودع المساعد يتكفل بالباقي.",
+    "Tram, bus, train, air, sea and private transport. Pick a mode and let the assistant handle the rest.",
   ],
   open: ["Ouvrir", "افتح", "Open"],
   live: ["Disponible", "متاح", "Available"],

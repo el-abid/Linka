@@ -15,6 +15,7 @@ export const PROVIDER_LABELS: Record<Ticket["provider"], string> = {
   train: "ONCF",
   air: "Aéroports",
   port: "Ports",
+  private: "Privé",
 };
 
 export const EVENT_LABELS: Record<string, string> = {

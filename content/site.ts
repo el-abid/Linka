@@ -23,6 +23,7 @@ export type IconKey =
   | "train"
   | "plane"
   | "ship"
+  | "car"
   | "map"
   | "shop"
   | "chat";

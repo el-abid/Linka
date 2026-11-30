@@ -1,6 +1,6 @@
 import type { Locale } from "./dictionary";
 
-export type ProviderId = "tram" | "bus" | "train" | "air" | "port";
+export type ProviderId = "tram" | "bus" | "train" | "air" | "port" | "private";
 
 export type ProviderStatus = "live" | "soon";
 
@@ -26,7 +26,11 @@ export const providers: Provider[] = [
     status: "live",
     name: "CasaMove",
     operator: "Tramway de Casablanca",
-    mode: { fr: "Tramway & Busway", ar: "الطرامواي والباصواي", en: "Tram & Busway" },
+    mode: {
+      fr: "Tramway & Busway",
+      ar: "الطرامواي والباصواي",
+      en: "Tram & Busway",
+    },
     tagline: {
       fr: "Le réseau qui vous rapproche.",
       ar: "شبكة تقرّبك أكثر.",
@@ -125,6 +129,27 @@ export const providers: Provider[] = [
     accentSoft: "#e6f3f5",
     ink: "#062630",
     sources: ["ANP", "Marsa Maroc"],
+  },
+  {
+    id: "private",
+    status: "soon",
+    name: "Transports privés",
+    operator: "Taxis · VTC · Chauffeurs",
+    mode: { fr: "Transport privé", ar: "نقل خاص", en: "Private transport" },
+    tagline: {
+      fr: "Votre trajet, à votre porte.",
+      ar: "رحلتك عند بابك.",
+      en: "Your ride, at your door.",
+    },
+    description: {
+      fr: "Taxis, VTC et chauffeurs privés, bientôt disponibles dans CasaMove.",
+      ar: "سيارات الأجرة والنقل التطبيقي والسائقون الخصوصيون، قريبًا في كازاموف.",
+      en: "Taxis, ride-hailing and private drivers, coming soon to CasaMove.",
+    },
+    accent: "#6b4fbb",
+    accentSoft: "#f0ebfb",
+    ink: "#1b1035",
+    sources: ["Taxis", "VTC"],
   },
 ];
 

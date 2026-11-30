@@ -23,6 +23,7 @@ const providerLabels: Record<string, string> = {
   train: "ONCF",
   air: "Aéroports",
   port: "Ports",
+  private: "Privé",
 };
 
 export default async function AccountPage({
