@@ -114,12 +114,19 @@ function detectProvider(message: string): ProviderId | null {
 
 function help(locale: Locale): string {
   if (locale === "ar") {
-    return "أنا المساعد العام للتنقل. أستطيع حساب مسار بين الطرامواي والحافلة والقطار، أو توجيهك إلى مساعد المشغّل المناسب. جرّب: «كيف أذهب من ميناء الدار البيضاء إلى مطار محمد الخامس؟» أو «من Casa Voyageurs إلى الرباط».";
+    return "أنا المساعد العام للتنقل. أستطيع حساب مسار بين الطرامواي والحافلة والقطار، أو فتح شكاية كازاموف. جرّب: «كيف أذهب من ميناء الدار البيضاء إلى مطار محمد الخامس؟» أو «أريد تقديم شكاية».";
   }
   if (locale === "en") {
-    return "I am the general mobility assistant. I can plan a route across tram, bus and train, or hand you to the right operator assistant. Try: \"How do I get from Casa Port to Mohammed V airport?\" or \"From Casa Voyageurs to Rabat\".";
+    return "I am the general mobility assistant. I can plan a route across tram, bus and train, or open a CasaMove complaint. Try: \"How do I get from Casa Port to Mohammed V airport?\" or \"I want to file a complaint\".";
   }
-  return "Je suis l’assistant général de mobilité. Je peux calculer un trajet entre tram, bus et train, ou vous passer à l’assistant de l’opérateur concerné. Essayez : « Comment aller de Casa Port à l’aéroport Mohammed V ? » ou « De Casa Voyageurs à Rabat ».";
+  return "Je suis l’assistant général de mobilité. Je peux calculer un trajet entre tram, bus et train, ou ouvrir une réclamation CasaMove. Essayez : « Comment aller de Casa Port à l’aéroport Mohammed V ? » ou « Je veux déposer une réclamation ».";
+}
+
+function looksLikeComplaint(message: string): boolean {
+  const text = message.toLowerCase();
+  return /(réclam|reclam|plainte|signaler|retard|agress|insult|incident|panne|rembours|sale|propret|sécurit|securit|danger|fraude|objet perdu|perdu|volé|vole)/.test(
+    text
+  );
 }
 
 export async function providerReply(
@@ -127,9 +134,10 @@ export async function providerReply(
   message: string,
   locale: Locale,
   userId: number | null,
-  sessionId: string
+  sessionId: string,
+  intentHint: "complaint" | null = null
 ): Promise<GeneralReply> {
-  const threadId = `general:${sessionId}:${randomUUID()}`;
+  const threadId = `${sessionId}:general:${randomUUID()}`;
   const config = { configurable: { thread_id: threadId } };
   const graph = await getGraph();
 
@@ -148,7 +156,7 @@ export async function providerReply(
         provider,
         sessionId: threadId,
         userId,
-        intentHint: null,
+        intentHint,
       },
       config
     )) as typeof values;
@@ -173,8 +181,9 @@ export async function generalReply(input: {
   locale: Locale;
   userId: number | null;
   sessionId: string;
+  intentHint?: "complaint" | null;
 }): Promise<GeneralReply> {
-  const { message, locale, userId, sessionId } = input;
+  const { message, locale, userId, sessionId, intentHint = null } = input;
   const route = extractRoute(message);
 
   if (route) {
@@ -199,8 +208,24 @@ export async function generalReply(input: {
   }
 
   const provider = detectProvider(message);
+
+  if (intentHint === "complaint") {
+    return providerReply(
+      provider === "bus" ? "bus" : "tram",
+      message,
+      locale,
+      userId,
+      sessionId,
+      "complaint"
+    );
+  }
+
   if (provider) {
     return providerReply(provider, message, locale, userId, sessionId);
+  }
+
+  if (looksLikeComplaint(message)) {
+    return providerReply("tram", message, locale, userId, sessionId);
   }
 
   return { reply: help(locale), sources: [] };

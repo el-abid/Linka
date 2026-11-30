@@ -61,10 +61,10 @@ export function ChatWidget({
   const isGeneral = general;
   const greeting = isGeneral
     ? locale === "ar"
-      ? "مرحبًا، أنا المساعد العام للتنقل. أستطيع حساب مسار بين الطرامواي والحافلة والقطار."
+      ? "مرحبًا، أنا المساعد العام. أستطيع تخطيط مسار بين الطرامواي والحافلة والقطار، أو فتح شكاية كازاموف."
       : locale === "en"
-        ? "Hello, I am the intermodal assistant. I can plan a route across tram, bus and train."
-        : "Bonjour, je suis l’assistant intermodal. Je peux planifier un trajet entre tram, bus et train."
+        ? "Hello, I am the general assistant. I can plan a route across tram, bus and train, or open a CasaMove complaint."
+        : "Bonjour, je suis l’assistant général. Je peux planifier un trajet entre tram, bus et train, ou ouvrir une réclamation CasaMove."
     : isBus
       ? alsaText(locale, "chatGreeting")
       : dict.chat.greeting;
@@ -72,8 +72,8 @@ export function ChatWidget({
     ? locale === "ar"
       ? "المساعد العام"
       : locale === "en"
-        ? "Intermodal assistant"
-        : "Assistant intermodal"
+        ? "General assistant"
+        : "Assistant général"
     : isBus
       ? alsaText(locale, "chatTitle")
       : dict.chat.title;
@@ -83,7 +83,7 @@ export function ChatWidget({
           locale === "ar" ? "المسار" : locale === "en" ? "Route" : "Itinéraire",
         fares: locale === "ar" ? "الرباط" : "Rabat",
         complaint:
-          locale === "ar" ? "مساعدة" : locale === "en" ? "Help" : "Aide",
+          locale === "ar" ? "شكاية" : locale === "en" ? "Complaint" : "Réclamation",
       }
     : isBus
       ? {
@@ -489,24 +489,26 @@ export function ChatWidget({
     }
 
     try {
+      const standardChat = !isGeneral || Boolean(activeTicket?.number);
       const response = await fetch(
-        isGeneral ? "/api/chat/general" : "/api/chat",
+        standardChat ? "/api/chat" : "/api/chat/general",
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(
-            isGeneral
+            standardChat
               ? {
-                  message: query,
-                  locale,
-                  sessionId: sessionRef.current || "anonymous-session",
-                }
-              : {
                   message: query,
                   locale,
                   provider,
                   sessionId: sessionRef.current || "anonymous-session",
                   ticketNumber: activeTicket?.number,
+                  intentHint,
+                }
+              : {
+                  message: query,
+                  locale,
+                  sessionId: sessionRef.current || "anonymous-session",
                   intentHint,
                 }
           ),
@@ -575,7 +577,7 @@ export function ChatWidget({
   function handleQuick(key: ChatQuickKey) {
     if (busy) return;
 
-    if (key === "complaint" && !isGeneral) {
+    if (key === "complaint") {
       setComplaintMode(true);
       setMessages((list) => [
         ...list,
@@ -585,20 +587,10 @@ export function ChatWidget({
     }
 
     if (isGeneral) {
-      const helpQuery =
-        locale === "ar"
-          ? "ماذا يمكنك أن تفعل؟"
-          : locale === "en"
-            ? "What can you do?"
-            : "Que pouvez-vous faire ?";
-      send(
-        quickLabels[key],
-        key === "complaint" ? helpQuery : quickQueriesFor[locale][key]
-      );
+      send(quickLabels[key], quickQueriesFor[locale][key]);
       return;
     }
 
-    if (key === "complaint") return;
     send(quickLabels[key], quickQueriesFor[locale][key]);
   }
 

@@ -44,6 +44,8 @@ export async function POST(request: NextRequest) {
     typeof body?.locale === "string" && isLocale(body.locale)
       ? body.locale
       : "fr";
+  const intentHint =
+    body?.intentHint === "complaint" ? ("complaint" as const) : null;
 
   if (!message) {
     return Response.json({ error: "message_required" }, { status: 400 });
@@ -55,6 +57,7 @@ export async function POST(request: NextRequest) {
     locale,
     userId: user?.id ?? null,
     sessionId,
+    intentHint,
   }).catch((error) => {
     console.error("[chat:general] agent error", error);
     return null;
