@@ -13,6 +13,10 @@ export type GeneralReply = {
   ticket?: Ticket | null;
   requiresSignIn?: boolean;
   route?: IntermodalItinerary;
+  intent?: string;
+  provider?: ProviderId | "general";
+  hitl?: boolean;
+  confidence?: number | null;
 };
 
 const SOURCE: Record<Locale, Source> = {
@@ -146,7 +150,10 @@ export async function providerReply(
     sources?: Source[];
     ticket?: Ticket | null;
     requiresSignIn?: boolean;
+    intent?: string;
+    confidence?: number;
   };
+  let hitl = false;
 
   try {
     values = (await graph.invoke(
@@ -162,6 +169,7 @@ export async function providerReply(
     )) as typeof values;
   } catch (error) {
     if (!isGraphInterrupt(error)) throw error;
+    hitl = true;
     const interrupted = (await graph.getState(config)) as {
       values: typeof values;
     };
@@ -173,6 +181,10 @@ export async function providerReply(
     sources: values.sources ?? [],
     ticket: values.ticket ?? null,
     requiresSignIn: Boolean(values.requiresSignIn),
+    intent: values.intent ?? "unknown",
+    provider,
+    hitl,
+    confidence: values.confidence ?? null,
   };
 }
 
@@ -193,6 +205,9 @@ export async function generalReply(input: {
         reply: formatItinerary(itinerary, locale),
         sources: [SOURCE[locale]],
         route: itinerary,
+        intent: "intermodal",
+        provider: "general",
+        confidence: 1,
       };
     }
 
@@ -204,6 +219,9 @@ export async function generalReply(input: {
             ? "I could not find these two stops in the network. Try Casa Port, Sidi Moumen, Casa Voyageurs, Mohammed V airport or Rabat."
             : "Je n’ai pas trouvé ces deux arrêts dans le réseau. Essayez Casa Port, Sidi Moumen, Casa Voyageurs, Aéroport Mohammed V ou Rabat.",
       sources: [],
+      intent: "intermodal",
+      provider: "general",
+      confidence: 1,
     };
   }
 
@@ -228,7 +246,13 @@ export async function generalReply(input: {
     return providerReply("tram", message, locale, userId, sessionId);
   }
 
-  return { reply: help(locale), sources: [] };
+  return {
+    reply: help(locale),
+    sources: [],
+    intent: "general",
+    provider: "general",
+    confidence: 1,
+  };
 }
 
 export const AGENT_CARDS: Record<

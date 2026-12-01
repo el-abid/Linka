@@ -6,7 +6,9 @@ import { isLocale, type Locale } from "@/content/dictionary";
 import { isProviderId } from "@/content/providers";
 import { getCurrentUser, isAdmin } from "@/lib/auth/session";
 import { agentTexts, getGraph } from "@/lib/agent/graph";
+import { LLM_MODEL, llmEnabled } from "@/lib/agent/llm";
 import { addTicketMessage, getTicket } from "@/lib/agent/tickets";
+import { recordAgentTrace } from "@/lib/agent/traces";
 import type { Ticket } from "@/lib/agent/types";
 
 export const runtime = "nodejs";
@@ -17,8 +19,20 @@ type GraphValues = {
   sources?: { id: string; title: string; source: string }[];
   ticket?: Ticket | null;
   intent?: string;
+  confidence?: number;
+  theme?: string;
+  priority?: string;
+  sentiment?: string;
   requiresSignIn?: boolean;
 };
+
+function traceRoute(intent?: string): string {
+  if (intent === "complaint") return "complaint";
+  if (intent === "support") return "support";
+  if (intent === "conversation") return "conversation";
+  if (intent === "info" || intent === "unknown" || !intent) return "knowledge";
+  return intent;
+}
 
 const encoder = new TextEncoder();
 
@@ -120,6 +134,7 @@ export async function POST(request: NextRequest) {
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       let closed = false;
+      const started = Date.now();
 
       const send = (event: string, data: unknown) => {
         if (closed) return;
@@ -134,6 +149,24 @@ export async function POST(request: NextRequest) {
         send("meta", { sessionId, locale, provider });
 
         if (directReply) {
+          await recordAgentTrace({
+            sessionId,
+            channel: "chat",
+            provider,
+            query: message,
+            intent: "support",
+            confidence: 1,
+            theme: activeTicket?.theme ?? null,
+            priority: activeTicket?.priority ?? null,
+            sentiment: activeTicket?.sentiment ?? null,
+            route: "ticket_conversation",
+            reply: directReply,
+            ticketNumber: activeTicket?.number ?? null,
+            durationMs: Date.now() - started,
+            status: "ok",
+            metadata: { locale, intentHint, mode: "ticket" },
+          });
+
           for (const chunk of chunkText(directReply)) {
             send("token", { text: chunk });
             await sleep(22);
@@ -147,6 +180,7 @@ export async function POST(request: NextRequest) {
 
         const graph = await getGraph();
         let values: GraphValues;
+        let interrupted = false;
 
         try {
           values = (await graph.invoke(
@@ -162,14 +196,39 @@ export async function POST(request: NextRequest) {
           )) as GraphValues;
         } catch (error) {
           if (!isGraphInterrupt(error)) throw error;
-          const interrupted = (await graph.getState(config)) as {
+          interrupted = true;
+          const interruptedState = (await graph.getState(config)) as {
             values: GraphValues;
           };
-          values = interrupted.values;
+          values = interruptedState.values;
           send("hitl", { ticket: values.ticket ?? null });
         }
 
         const reply = values.reply ?? agentTexts.fallback[locale];
+
+        await recordAgentTrace({
+          sessionId,
+          channel: "chat",
+          provider,
+          query: message,
+          intent: values.intent ?? "unknown",
+          confidence: values.confidence ?? null,
+          theme: values.theme ?? null,
+          priority: values.priority ?? null,
+          sentiment: values.sentiment ?? null,
+          route: traceRoute(values.intent),
+          reply,
+          sources: values.sources ?? [],
+          ticketNumber: values.ticket?.number ?? null,
+          durationMs: Date.now() - started,
+          status: interrupted
+            ? "hitl"
+            : values.requiresSignIn
+              ? "signin"
+              : "ok",
+          model: llmEnabled() ? LLM_MODEL : null,
+          metadata: { locale, intentHint, mode: "graph" },
+        });
 
         for (const chunk of chunkText(reply)) {
           send("token", { text: chunk });
@@ -193,6 +252,21 @@ export async function POST(request: NextRequest) {
         send("done", { intent: values.intent ?? "unknown" });
       } catch (error) {
         console.error("[chat] agent error", error);
+        await recordAgentTrace({
+          sessionId,
+          channel: "chat",
+          provider,
+          query: message,
+          intent: "unknown",
+          route: "error",
+          reply: "",
+          durationMs: Date.now() - started,
+          status: "error",
+          metadata: {
+            locale,
+            error: error instanceof Error ? error.message : "agent_error",
+          },
+        });
         send("error", { message: "agent_error" });
       } finally {
         if (!closed) {

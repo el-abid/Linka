@@ -1,6 +1,5 @@
 import { listTickets } from "@/lib/agent/tickets";
 import { AdminConsole } from "@/components/admin/AdminConsole";
-import "@/components/admin/admin.css";
 
 export const dynamic = "force-dynamic";
 

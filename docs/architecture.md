@@ -60,6 +60,7 @@ Statuts : `pending`, `in_progress`, `resolved`, `rejected`.
 | `SupportChatModal.tsx` | Conversation support en modal |
 | `VocPanel.tsx` | Voix du client, période, lignes, CSAT |
 | `ProactivityPanel.tsx` | Perturbations, messages libres, relance automatique |
+| `DeveloperPanel.tsx` | Cartographie des rôles et journal des décisions |
 
 ### Proactivité
 
@@ -68,6 +69,10 @@ Statuts : `pending`, `in_progress`, `resolved`, `rejected`.
 ### Voix du client
 
 `lib/agent/voc.ts` agrège les dossiers par période, thème, ligne, priorité, statut, sentiment et CSAT. `app/api/voc/route.ts` expose les agrégats, `app/api/voc/export/route.ts` produit le CSV.
+
+### Espace développeur
+
+L'onglet « Développeur » de la console affiche la cartographie des rôles humains et des agents LLM, puis le journal des décisions. Chaque appel au chat écrit une ligne dans `agent_traces` : intention, confiance, thème, priorité, sentiment, route, réponse, sources, dossier et durée. L'API `GET /api/dev/traces` est réservée aux admins. `lib/agent/traces.ts` porte l'écriture et la lecture, `components/admin/DeveloperPanel.tsx` l'interface.
 
 ## 4. Flux d'une réclamation
 

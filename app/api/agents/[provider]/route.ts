@@ -3,6 +3,8 @@ import type { NextRequest } from "next/server";
 import { isLocale, type Locale } from "@/content/dictionary";
 import { getProvider, isProviderId } from "@/content/providers";
 import { AGENT_CARDS, providerReply } from "@/lib/agent/general";
+import { LLM_MODEL, llmEnabled } from "@/lib/agent/llm";
+import { recordAgentTrace } from "@/lib/agent/traces";
 import { getCurrentUser } from "@/lib/auth/session";
 
 export const runtime = "nodejs";
@@ -52,6 +54,7 @@ export async function POST(request: NextRequest, { params }: Context) {
       : `a2a-${provider}`;
 
   const user = await getCurrentUser();
+  const started = Date.now();
   const result = await providerReply(
     provider,
     message,
@@ -59,6 +62,23 @@ export async function POST(request: NextRequest, { params }: Context) {
     user?.id ?? null,
     sessionId
   );
+
+  await recordAgentTrace({
+    sessionId,
+    channel: "a2a",
+    provider,
+    query: message,
+    intent: result.intent ?? "unknown",
+    confidence: result.confidence ?? null,
+    route: result.intent ?? "unknown",
+    reply: result.reply,
+    sources: result.sources,
+    ticketNumber: result.ticket?.number ?? null,
+    durationMs: Date.now() - started,
+    status: result.requiresSignIn ? "signin" : result.hitl ? "hitl" : "ok",
+    model: llmEnabled() ? LLM_MODEL : null,
+    metadata: { locale, protocol: "a2a-subset" },
+  });
 
   return Response.json({
     provider,

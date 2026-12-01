@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { requireAdmin } from "@/lib/auth/session";
 import "../globals.css";
+import "@/components/admin/admin.css";
+import "@/components/admin/developer.css";
 
 export const metadata: Metadata = {
   title: "Console agents · CasaMove",

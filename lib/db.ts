@@ -211,6 +211,34 @@ async function migrate() {
     CREATE INDEX IF NOT EXISTS ticket_decisions_ticket_idx
       ON ticket_decisions (ticket_number, created_at ASC);
 
+    CREATE TABLE IF NOT EXISTS agent_traces (
+      id            serial PRIMARY KEY,
+      created_at    timestamptz NOT NULL DEFAULT now(),
+      session_id    text NOT NULL DEFAULT '',
+      channel       text NOT NULL DEFAULT 'chat',
+      provider      text NOT NULL DEFAULT 'tram',
+      query         text NOT NULL DEFAULT '',
+      intent        text NOT NULL DEFAULT 'unknown',
+      confidence    real,
+      theme         text,
+      priority      text,
+      sentiment     text,
+      route         text NOT NULL DEFAULT 'unknown',
+      reply         text NOT NULL DEFAULT '',
+      sources       jsonb NOT NULL DEFAULT '[]'::jsonb,
+      ticket_number text,
+      duration_ms   integer,
+      status        text NOT NULL DEFAULT 'ok',
+      model         text,
+      metadata      jsonb NOT NULL DEFAULT '{}'::jsonb
+    );
+
+    CREATE INDEX IF NOT EXISTS agent_traces_created_idx
+      ON agent_traces (created_at DESC);
+
+    CREATE INDEX IF NOT EXISTS agent_traces_provider_idx
+      ON agent_traces (provider, created_at DESC);
+
     INSERT INTO ticket_events
       (ticket_number, event, actor_email, detail, created_at)
     SELECT t.number, 'created', 'système', 'Dossier créé', t.created_at

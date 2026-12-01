@@ -12,8 +12,8 @@ export function AdminShell({
   onRefresh,
   children,
 }: {
-  tab: "queue" | "voc" | "success";
-  onTabChange: (tab: "queue" | "voc" | "success") => void;
+  tab: "queue" | "voc" | "success" | "dev";
+  onTabChange: (tab: "queue" | "voc" | "success" | "dev") => void;
   pendingCount: number;
   awaitingAgent: number;
   health: HealthStatus | null;
@@ -93,6 +93,23 @@ export function AdminShell({
             >
               <path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
               <path d="M10 21h4" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className={`adm-rail__item ${tab === "dev" ? "is-active" : ""}`}
+            title="Espace développeur"
+            onClick={() => onTabChange("dev")}
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+            >
+              <path d="M5 17l5-5-5-5M13 19h6" />
             </svg>
           </button>
           <span className="adm-rail__item" title="Corpus">
@@ -199,6 +216,13 @@ export function AdminShell({
             onClick={() => onTabChange("success")}
           >
             Proactivité
+          </button>
+          <button
+            type="button"
+            className={tab === "dev" ? "is-active" : ""}
+            onClick={() => onTabChange("dev")}
+          >
+            Développeur
           </button>
         </nav>
 
