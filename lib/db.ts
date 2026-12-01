@@ -228,10 +228,22 @@ async function migrate() {
       sources       jsonb NOT NULL DEFAULT '[]'::jsonb,
       ticket_number text,
       duration_ms   integer,
+      prompt_tokens integer NOT NULL DEFAULT 0,
+      completion_tokens integer NOT NULL DEFAULT 0,
+      llm_calls     integer NOT NULL DEFAULT 0,
       status        text NOT NULL DEFAULT 'ok',
       model         text,
       metadata      jsonb NOT NULL DEFAULT '{}'::jsonb
     );
+
+    ALTER TABLE agent_traces
+      ADD COLUMN IF NOT EXISTS prompt_tokens integer NOT NULL DEFAULT 0;
+
+    ALTER TABLE agent_traces
+      ADD COLUMN IF NOT EXISTS completion_tokens integer NOT NULL DEFAULT 0;
+
+    ALTER TABLE agent_traces
+      ADD COLUMN IF NOT EXISTS llm_calls integer NOT NULL DEFAULT 0;
 
     CREATE INDEX IF NOT EXISTS agent_traces_created_idx
       ON agent_traces (created_at DESC);

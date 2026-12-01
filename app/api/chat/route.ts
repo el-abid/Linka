@@ -9,6 +9,10 @@ import { agentTexts, getGraph } from "@/lib/agent/graph";
 import { LLM_MODEL, llmEnabled } from "@/lib/agent/llm";
 import { addTicketMessage, getTicket } from "@/lib/agent/tickets";
 import { recordAgentTrace } from "@/lib/agent/traces";
+import {
+  createUsageTotals,
+  runWithUsage,
+} from "@/lib/agent/telemetry";
 import type { Ticket } from "@/lib/agent/types";
 
 export const runtime = "nodejs";
@@ -135,6 +139,7 @@ export async function POST(request: NextRequest) {
     async start(controller) {
       let closed = false;
       const started = Date.now();
+      const usage = createUsageTotals();
 
       const send = (event: string, data: unknown) => {
         if (closed) return;
@@ -182,25 +187,30 @@ export async function POST(request: NextRequest) {
         let values: GraphValues;
         let interrupted = false;
 
-        try {
-          values = (await graph.invoke(
-            {
-              query: message,
-              locale,
-              provider,
-              sessionId: threadId,
-              userId: currentUser?.id ?? null,
-              intentHint,
-            },
-            config
-          )) as GraphValues;
-        } catch (error) {
-          if (!isGraphInterrupt(error)) throw error;
-          interrupted = true;
-          const interruptedState = (await graph.getState(config)) as {
-            values: GraphValues;
-          };
-          values = interruptedState.values;
+        values = await runWithUsage(usage, async () => {
+          try {
+            return (await graph.invoke(
+              {
+                query: message,
+                locale,
+                provider,
+                sessionId: threadId,
+                userId: currentUser?.id ?? null,
+                intentHint,
+              },
+              config
+            )) as GraphValues;
+          } catch (error) {
+            if (!isGraphInterrupt(error)) throw error;
+            interrupted = true;
+            const interruptedState = (await graph.getState(config)) as {
+              values: GraphValues;
+            };
+            return interruptedState.values;
+          }
+        });
+
+        if (interrupted) {
           send("hitl", { ticket: values.ticket ?? null });
         }
 
@@ -221,6 +231,9 @@ export async function POST(request: NextRequest) {
           sources: values.sources ?? [],
           ticketNumber: values.ticket?.number ?? null,
           durationMs: Date.now() - started,
+          promptTokens: usage.promptTokens,
+          completionTokens: usage.completionTokens,
+          llmCalls: usage.calls,
           status: interrupted
             ? "hitl"
             : values.requiresSignIn
@@ -261,6 +274,9 @@ export async function POST(request: NextRequest) {
           route: "error",
           reply: "",
           durationMs: Date.now() - started,
+          promptTokens: usage.promptTokens,
+          completionTokens: usage.completionTokens,
+          llmCalls: usage.calls,
           status: "error",
           metadata: {
             locale,

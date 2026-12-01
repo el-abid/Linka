@@ -1,3 +1,5 @@
+import { recordLlmUsage } from "./telemetry";
+
 type ChatMessage = {
   role: "system" | "user" | "assistant";
   content: string;
@@ -58,9 +60,22 @@ export async function chatCompletion(
 
     const data = (await response.json()) as {
       choices?: { message?: { content?: string | null } }[];
+      usage?: { prompt_tokens?: number; completion_tokens?: number };
     };
 
     const content = data.choices?.[0]?.message?.content;
+    const promptChars = messages.reduce(
+      (sum, message) => sum + message.content.length,
+      0
+    );
+    recordLlmUsage({
+      promptTokens:
+        data.usage?.prompt_tokens ?? Math.ceil(promptChars / 4),
+      completionTokens:
+        data.usage?.completion_tokens ??
+        Math.ceil((typeof content === "string" ? content.length : 0) / 4),
+    });
+
     return typeof content === "string" && content.trim()
       ? content.trim()
       : null;

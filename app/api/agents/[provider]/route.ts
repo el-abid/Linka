@@ -5,6 +5,10 @@ import { getProvider, isProviderId } from "@/content/providers";
 import { AGENT_CARDS, providerReply } from "@/lib/agent/general";
 import { LLM_MODEL, llmEnabled } from "@/lib/agent/llm";
 import { recordAgentTrace } from "@/lib/agent/traces";
+import {
+  createUsageTotals,
+  runWithUsage,
+} from "@/lib/agent/telemetry";
 import { getCurrentUser } from "@/lib/auth/session";
 
 export const runtime = "nodejs";
@@ -55,12 +59,9 @@ export async function POST(request: NextRequest, { params }: Context) {
 
   const user = await getCurrentUser();
   const started = Date.now();
-  const result = await providerReply(
-    provider,
-    message,
-    locale,
-    user?.id ?? null,
-    sessionId
+  const usage = createUsageTotals();
+  const result = await runWithUsage(usage, () =>
+    providerReply(provider, message, locale, user?.id ?? null, sessionId)
   );
 
   await recordAgentTrace({
@@ -75,6 +76,9 @@ export async function POST(request: NextRequest, { params }: Context) {
     sources: result.sources,
     ticketNumber: result.ticket?.number ?? null,
     durationMs: Date.now() - started,
+    promptTokens: usage.promptTokens,
+    completionTokens: usage.completionTokens,
+    llmCalls: usage.calls,
     status: result.requiresSignIn ? "signin" : result.hitl ? "hitl" : "ok",
     model: llmEnabled() ? LLM_MODEL : null,
     metadata: { locale, protocol: "a2a-subset" },

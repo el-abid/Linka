@@ -61,6 +61,7 @@ Statuts : `pending`, `in_progress`, `resolved`, `rejected`.
 | `VocPanel.tsx` | Voix du client, période, lignes, CSAT |
 | `ProactivityPanel.tsx` | Perturbations, messages libres, relance automatique |
 | `DeveloperPanel.tsx` | Cartographie des rôles et journal des décisions |
+| `MonitoringPanel.tsx` | Latence, erreurs, tokens et coûts des agents |
 
 ### Proactivité
 
@@ -72,7 +73,11 @@ Statuts : `pending`, `in_progress`, `resolved`, `rejected`.
 
 ### Espace développeur
 
-L'onglet « Développeur » de la console affiche la cartographie des rôles humains et des agents LLM, puis le journal des décisions. Chaque appel au chat écrit une ligne dans `agent_traces` : intention, confiance, thème, priorité, sentiment, route, réponse, sources, dossier et durée. L'API `GET /api/dev/traces` est réservée aux admins. `lib/agent/traces.ts` porte l'écriture et la lecture, `components/admin/DeveloperPanel.tsx` l'interface.
+L'onglet « Développeur » de la console affiche la cartographie des rôles humains et des agents LLM, puis le journal des décisions. Chaque appel au chat écrit une ligne dans `agent_traces` : intention, confiance, thème, priorité, sentiment, route, réponse, sources, dossier, durée, tokens et nombre d'appels LLM. L'API `GET /api/dev/traces` est réservée aux admins. `lib/agent/traces.ts` porte l'écriture et la lecture, `components/admin/DeveloperPanel.tsx` l'interface.
+
+### Monitoring
+
+L'onglet « Monitoring » agrège les traces sur 24 heures : runs, taux de succès, erreurs, HITL, latence moyenne et p95, tokens d'entrée et de sortie, coût estimé par opérateur et par intention. `lib/agent/monitoring.ts` calcule les KPI, `app/api/admin/monitoring/route.ts` les expose aux admins, `components/admin/MonitoringPanel.tsx` les affiche. L'usage réel est capté par `lib/agent/telemetry.ts` autour de chaque appel LLM. Les tarifs de référence sont réglables avec `MONITOR_INPUT_PRICE_PER_1M` et `MONITOR_OUTPUT_PRICE_PER_1M`.
 
 ## 4. Flux d'une réclamation
 

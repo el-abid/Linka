@@ -12,8 +12,10 @@ export function AdminShell({
   onRefresh,
   children,
 }: {
-  tab: "queue" | "voc" | "success" | "dev";
-  onTabChange: (tab: "queue" | "voc" | "success" | "dev") => void;
+  tab: "queue" | "voc" | "success" | "monitoring" | "dev";
+  onTabChange: (
+    tab: "queue" | "voc" | "success" | "monitoring" | "dev"
+  ) => void;
   pendingCount: number;
   awaitingAgent: number;
   health: HealthStatus | null;
@@ -110,6 +112,23 @@ export function AdminShell({
               strokeWidth="1.8"
             >
               <path d="M5 17l5-5-5-5M13 19h6" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className={`adm-rail__item ${tab === "monitoring" ? "is-active" : ""}`}
+            title="Monitoring"
+            onClick={() => onTabChange("monitoring")}
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+            >
+              <path d="M3 12h4l3-7 4 14 3-7h4" />
             </svg>
           </button>
           <span className="adm-rail__item" title="Corpus">
@@ -223,6 +242,13 @@ export function AdminShell({
             onClick={() => onTabChange("dev")}
           >
             Développeur
+          </button>
+          <button
+            type="button"
+            className={tab === "monitoring" ? "is-active" : ""}
+            onClick={() => onTabChange("monitoring")}
+          >
+            Monitoring
           </button>
         </nav>
 

@@ -20,6 +20,9 @@ export type AgentTrace = {
   sources: Source[];
   ticketNumber: string | null;
   durationMs: number | null;
+  promptTokens: number;
+  completionTokens: number;
+  llmCalls: number;
   status: TraceStatus;
   model: string | null;
   metadata: Record<string, unknown>;
@@ -50,6 +53,9 @@ type TraceRow = {
   sources: Source[];
   ticket_number: string | null;
   duration_ms: number | null;
+  prompt_tokens: number;
+  completion_tokens: number;
+  llm_calls: number;
   status: TraceStatus;
   model: string | null;
   metadata: Record<string, unknown>;
@@ -73,6 +79,9 @@ function mapRow(row: TraceRow): AgentTrace {
     sources: Array.isArray(row.sources) ? row.sources : [],
     ticketNumber: row.ticket_number,
     durationMs: row.duration_ms,
+    promptTokens: row.prompt_tokens ?? 0,
+    completionTokens: row.completion_tokens ?? 0,
+    llmCalls: row.llm_calls ?? 0,
     status: row.status,
     model: row.model,
     metadata:
@@ -95,6 +104,9 @@ export async function recordAgentTrace(input: {
   sources?: Source[];
   ticketNumber?: string | null;
   durationMs?: number | null;
+  promptTokens?: number;
+  completionTokens?: number;
+  llmCalls?: number;
   status: TraceStatus;
   model?: string | null;
   metadata?: Record<string, unknown>;
@@ -105,9 +117,10 @@ export async function recordAgentTrace(input: {
       `INSERT INTO agent_traces
          (session_id, channel, provider, query, intent, confidence, theme,
           priority, sentiment, route, reply, sources, ticket_number,
-          duration_ms, status, model, metadata)
+          duration_ms, prompt_tokens, completion_tokens, llm_calls, status,
+          model, metadata)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb,
-         $13, $14, $15, $16, $17::jsonb)`,
+         $13, $14, $15, $16, $17, $18, $19, $20::jsonb)`,
       [
         input.sessionId,
         input.channel,
@@ -123,6 +136,9 @@ export async function recordAgentTrace(input: {
         JSON.stringify(input.sources ?? []),
         input.ticketNumber ?? null,
         input.durationMs ?? null,
+        input.promptTokens ?? 0,
+        input.completionTokens ?? 0,
+        input.llmCalls ?? 0,
         input.status,
         input.model ?? null,
         JSON.stringify(input.metadata ?? {}),

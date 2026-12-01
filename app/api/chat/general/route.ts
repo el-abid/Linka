@@ -4,6 +4,10 @@ import { isLocale, type Locale } from "@/content/dictionary";
 import { generalReply } from "@/lib/agent/general";
 import { LLM_MODEL, llmEnabled } from "@/lib/agent/llm";
 import { recordAgentTrace } from "@/lib/agent/traces";
+import {
+  createUsageTotals,
+  runWithUsage,
+} from "@/lib/agent/telemetry";
 import { getCurrentUser } from "@/lib/auth/session";
 
 export const runtime = "nodejs";
@@ -55,16 +59,19 @@ export async function POST(request: NextRequest) {
 
   const user = await getCurrentUser();
   const started = Date.now();
-  const result = await generalReply({
-    message,
-    locale,
-    userId: user?.id ?? null,
-    sessionId,
-    intentHint,
-  }).catch((error) => {
-    console.error("[chat:general] agent error", error);
-    return null;
-  });
+  const usage = createUsageTotals();
+  const result = await runWithUsage(usage, () =>
+    generalReply({
+      message,
+      locale,
+      userId: user?.id ?? null,
+      sessionId,
+      intentHint,
+    }).catch((error) => {
+      console.error("[chat:general] agent error", error);
+      return null;
+    })
+  );
 
   await recordAgentTrace({
     sessionId,
@@ -78,6 +85,9 @@ export async function POST(request: NextRequest) {
     sources: result?.sources ?? [],
     ticketNumber: result?.ticket?.number ?? null,
     durationMs: Date.now() - started,
+    promptTokens: usage.promptTokens,
+    completionTokens: usage.completionTokens,
+    llmCalls: usage.calls,
     status: result ? (result.requiresSignIn ? "signin" : result.hitl ? "hitl" : "ok") : "error",
     model: llmEnabled() ? LLM_MODEL : null,
     metadata: { locale, intentHint },

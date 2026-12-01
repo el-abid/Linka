@@ -13,6 +13,7 @@ import { AdminKpis } from "./AdminKpis";
 import { AdminQueuePanel } from "./AdminQueuePanel";
 import { AdminShell } from "./AdminShell";
 import { DeveloperPanel } from "./DeveloperPanel";
+import { MonitoringPanel } from "./MonitoringPanel";
 import { ProactivityPanel } from "./ProactivityPanel";
 import { SupportChatModal } from "./SupportChatModal";
 import { TicketDetailPanel } from "./TicketDetailPanel";
@@ -54,7 +55,9 @@ export function AdminConsole({ initialTickets }: { initialTickets: Ticket[] }) {
   const [notice, setNotice] = useState("");
   const [now, setNow] = useState(0);
   const [mounted, setMounted] = useState(false);
-  const [tab, setTab] = useState<"queue" | "voc" | "success" | "dev">("queue");
+  const [tab, setTab] = useState<
+    "queue" | "voc" | "success" | "monitoring" | "dev"
+  >("queue");
 
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
@@ -570,6 +573,8 @@ export function AdminConsole({ initialTickets }: { initialTickets: Ticket[] }) {
         />
       ) : tab === "success" ? (
         <ProactivityPanel />
+      ) : tab === "monitoring" ? (
+        <MonitoringPanel />
       ) : tab === "dev" ? (
         <DeveloperPanel />
       ) : (

@@ -40,7 +40,7 @@ npm run db:admin -- admin@exemple.ma MotDePasse2026! "Nom Admin" 0600000000
 | `http://localhost:3000/fr/tram/network` | Réseau schématique et géographique |
 | `http://localhost:3000/fr/bus` | Site et assistant Casabus / ALSA |
 | `http://localhost:3000/fr/account` | Compte usager global, tous opérateurs |
-| `http://localhost:3000/admin` | Console agents unifiée, avec espace développeur |
+| `http://localhost:3000/admin` | Console agents, monitoring et espace développeur |
 | `http://localhost:3000/admin/mobility` | Supervision des simulations et modération des signalements |
 | `http://localhost:3000/login` | Connexion |
 

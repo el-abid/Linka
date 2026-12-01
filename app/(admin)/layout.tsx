@@ -4,6 +4,7 @@ import { requireAdmin } from "@/lib/auth/session";
 import "../globals.css";
 import "@/components/admin/admin.css";
 import "@/components/admin/developer.css";
+import "@/components/admin/monitoring.css";
 
 export const metadata: Metadata = {
   title: "Console agents · CasaMove",
