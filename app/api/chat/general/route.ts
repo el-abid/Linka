@@ -19,6 +19,7 @@ import {
   clientIp,
   rateLimitResponse,
 } from "@/lib/security/rate-limit";
+import { assessPromptInjection } from "@/lib/security/prompt";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -78,6 +79,13 @@ export async function POST(request: NextRequest) {
     return Response.json({ error: "message_too_long" }, { status: 400 });
   }
 
+  const injection = assessPromptInjection(message);
+  if (injection.risk === "high") {
+    console.warn(
+      `[security] prompt injection suspected: ${injection.signals.join(",")}`
+    );
+  }
+
   const user = await getCurrentUser();
   const ip = clientIp(request);
   const limited = await checkRateLimits([
@@ -132,7 +140,12 @@ export async function POST(request: NextRequest) {
     llmCalls: usage.calls,
     status: result ? (result.requiresSignIn ? "signin" : result.hitl ? "hitl" : "ok") : "error",
     model: llmEnabled() ? LLM_MODEL : null,
-    metadata: { locale, intentHint },
+    metadata: {
+      locale,
+      intentHint,
+      injectionRisk: injection.risk,
+      injectionSignals: injection.signals,
+    },
   });
 
   const stream = new ReadableStream<Uint8Array>({

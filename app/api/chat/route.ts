@@ -25,6 +25,7 @@ import {
   clientIp,
   rateLimitResponse,
 } from "@/lib/security/rate-limit";
+import { assessPromptInjection } from "@/lib/security/prompt";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -115,6 +116,13 @@ export async function POST(request: NextRequest) {
 
   if (requestedTicket && !isValidTicketNumber(requestedTicket)) {
     return Response.json({ error: "invalid_ticket" }, { status: 400 });
+  }
+
+  const injection = assessPromptInjection(message);
+  if (injection.risk === "high") {
+    console.warn(
+      `[security] prompt injection suspected: ${injection.signals.join(",")}`
+    );
   }
 
   const currentUser = await getCurrentUser();
@@ -211,7 +219,13 @@ export async function POST(request: NextRequest) {
             ticketNumber: activeTicket?.number ?? null,
             durationMs: Date.now() - started,
             status: "ok",
-            metadata: { locale, intentHint, mode: "ticket" },
+            metadata: {
+              locale,
+              intentHint,
+              mode: "ticket",
+              injectionRisk: injection.risk,
+              injectionSignals: injection.signals,
+            },
           });
 
           for (const chunk of chunkText(directReply)) {
@@ -282,7 +296,13 @@ export async function POST(request: NextRequest) {
               ? "signin"
               : "ok",
           model: llmEnabled() ? LLM_MODEL : null,
-          metadata: { locale, intentHint, mode: "graph" },
+          metadata: {
+            locale,
+            intentHint,
+            mode: "graph",
+            injectionRisk: injection.risk,
+            injectionSignals: injection.signals,
+          },
         });
 
         for (const chunk of chunkText(reply)) {
@@ -323,6 +343,8 @@ export async function POST(request: NextRequest) {
           metadata: {
             locale,
             error: error instanceof Error ? error.message : "agent_error",
+            injectionRisk: injection.risk,
+            injectionSignals: injection.signals,
           },
         });
         send("error", { message: "agent_error" });

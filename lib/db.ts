@@ -262,6 +262,9 @@ async function migrate() {
 
     DELETE FROM rate_limits WHERE reset_at < now() - interval '7 days';
 
+    DELETE FROM agent_traces
+    WHERE created_at < now() - interval '90 days';
+
     INSERT INTO ticket_events
       (ticket_number, event, actor_email, detail, created_at)
     SELECT t.number, 'created', 'système', 'Dossier créé', t.created_at

@@ -632,3 +632,14 @@
     width: auto;
   }
 }
+
+.dev-warning {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 3px solid #c0392b;
+  background: #fbece8;
+  color: #a33125;
+  font-size: 10px;
+  line-height: 1.5;
+}

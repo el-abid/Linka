@@ -11,8 +11,18 @@ import {
   EMBED_MODEL,
   embeddingsEnabled,
 } from "./embeddings";
-import { corpus, corpusFor, lexicalRanking, normalize, type KnowledgeDoc } from "./corpus";
+import {
+  corpus,
+  corpusFor,
+  lexicalRanking,
+  normalize,
+  type KnowledgeDoc,
+} from "./corpus";
 import type { ProviderId } from "@/content/providers";
+import {
+  UNTRUSTED_DATA_RULE,
+  wrapUntrusted,
+} from "@/lib/security/prompt";
 
 type EmbeddingFile = {
   model: string;
@@ -260,13 +270,16 @@ Si la question est hors sujet (météo, politique, culture, autre réseau) ou si
 Un qualificatif temporel comme "aujourd'hui", "actuel" ou "en vigueur" ne rend pas une fiche non pertinente si elle présente les tarifs ou horaires en cours.
 Exemple : "Où est l'agence la plus proche ?" relève de la fiche agencies, pas de lost-payment.
 Exemple : "Quels sont les moyens de paiement ?" ne relève pas de lost-payment, qui traite un paiement débité, et n'a pas de réponse : answerable vaut false.
+
+${UNTRUSTED_DATA_RULE}
+
 Réponds uniquement par un JSON valide :
 {"answerable":true|false,"docIds":["id1"],"evidence":{"id1":"phrase exacte"},"reason":"..."}
 Maximum 3 fiches.`,
       },
       {
         role: "user",
-        content: `Question : ${query}\n\nFiches :\n${buildCatalog(locale, docs)}`,
+        content: `Question :\n${wrapUntrusted(query)}\n\nFiches :\n${buildCatalog(locale, docs)}`,
       },
     ],
     { maxTokens: 320, temperature: 0, timeoutMs: 8_000 }

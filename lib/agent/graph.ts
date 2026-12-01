@@ -34,6 +34,10 @@ import {
   lexicalClassification,
   normalizeClassification,
 } from "./classification";
+import {
+  UNTRUSTED_DATA_RULE,
+  wrapUntrusted,
+} from "@/lib/security/prompt";
 
 const AgentState = Annotation.Root({
   query: Annotation<string>(),
@@ -233,10 +237,12 @@ Exemples : "Bonjour" = conversation. "Tu es qui ?" = conversation. "Que peux-tu 
 
 ${CLASSIFICATION_RULES}
 
+${UNTRUSTED_DATA_RULE}
+
 Réponds uniquement par un JSON valide, sans texte autour :
 {"intent":"information|reclamation|support|conversation|inconnu","confidence":0.0,"theme":"ponctualité|information|propreté|sécurité|accessibilité|abonnement","priority":"P1|P2|P3","sentiment":"negative|neutral|positive"}`,
       },
-      { role: "user", content: state.query },
+      { role: "user", content: wrapUntrusted(state.query) },
     ],
     { maxTokens: 180, temperature: 0.1, timeoutMs: 8_000 }
   );
@@ -294,11 +300,13 @@ Réponds uniquement à partir des documents fournis, en trois phrases maximum, d
 Si la question demande une liste, tous les tarifs, tous les horaires ou toutes les lignes, reprends tous les éléments présents dans le document.
 N'utilise que les faits explicitement présents dans les documents.
 Si aucun document ne contient la réponse, réponds exactement : "Je n'ai pas cette information dans ma base."
-Ne cite pas la source, elle est affichée séparément.`,
+Ne cite pas la source, elle est affichée séparément.
+
+${UNTRUSTED_DATA_RULE}`,
         },
         {
           role: "user",
-          content: `Question : ${state.query}\n\n${context}`,
+          content: `Question :\n${wrapUntrusted(state.query)}\n\n${context}`,
         },
       ],
       { maxTokens: 320, temperature: 0.1, timeoutMs: 12_000 }
@@ -376,9 +384,11 @@ async function knowledge(state: AgentStateType) {
             content: `Tu es l'assistant CasaMove, service client du réseau de tramway et busway de Casablanca.
 Tu n'as pas cette information dans ta base documentaire.
 Réponds en deux phrases maximum, dans la langue de la question : dis-le naturellement, puis propose un agent humain ou l'ouverture d'une réclamation.
-N'invente aucun fait sur le réseau, les horaires ou les tarifs.`,
+N'invente aucun fait sur le réseau, les horaires ou les tarifs.
+
+${UNTRUSTED_DATA_RULE}`,
           },
-          { role: "user", content: state.query },
+          { role: "user", content: wrapUntrusted(state.query) },
         ],
         { maxTokens: 160, temperature: 0.4, timeoutMs: 10_000 }
       );
@@ -498,9 +508,11 @@ Tu réponds dans la langue de l'usager : français, arabe ou anglais.
 Tu peux aider sur ${persona.topics}.
 ${persona.avoid}
 Tu ne dois jamais inventer un fait sur le réseau. Pour une question factuelle, dis que tu peux vérifier dans le guide ou proposer une réclamation.
-Tu n'es pas un humain. Réponds en deux ou trois phrases, avec un ton naturel et chaleureux.`,
+Tu n'es pas un humain. Réponds en deux ou trois phrases, avec un ton naturel et chaleureux.
+
+${UNTRUSTED_DATA_RULE}`,
         },
-        { role: "user", content: state.query },
+        { role: "user", content: wrapUntrusted(state.query) },
       ],
       { maxTokens: 200, temperature: 0.6, timeoutMs: 10_000 }
     );
@@ -568,11 +580,13 @@ Réponds uniquement par un JSON valide, sans texte autour :
 {"ack":"...","draft":"..."}
 ack : confirmation courte dans le chat, deux phrases, dans la langue de l'usager, avec le numéro, la priorité, l'échéance et la validation humaine avant envoi.
 draft : réponse proposée à l'usager, trois phrases, ton empathique, sans promesse de remboursement, avec le numéro.
-Ne signe pas.`,
+Ne signe pas.
+
+${UNTRUSTED_DATA_RULE}`,
         },
         {
           role: "user",
-          content: `Dossier : ${ticket.number}\nPriorité : ${priority}\nÉchéance : ${deadline}\nMessage de l'usager : ${state.query}`,
+          content: `Dossier : ${ticket.number}\nPriorité : ${priority}\nÉchéance : ${deadline}\nMessage de l'usager :\n${wrapUntrusted(state.query)}`,
         },
       ],
       { maxTokens: 500, temperature: 0.3, timeoutMs: 12_000 }
@@ -641,11 +655,13 @@ async function support(state: AgentStateType) {
           role: "system",
           content: `Tu es l'agent Support d'un service client de transport à Casablanca.
 Réponds en deux phrases maximum, dans la langue de la question, uniquement à partir du résultat d'outil fourni.
-Ne promets rien qui n'est pas dans le résultat. Ne cite pas de source.`,
+Ne promets rien qui n'est pas dans le résultat. Ne cite pas de source.
+
+${UNTRUSTED_DATA_RULE}`,
         },
         {
           role: "user",
-          content: `Question : ${state.query}\nRésultat de l'outil : ${JSON.stringify(
+          content: `Question :\n${wrapUntrusted(state.query)}\nRésultat de l'outil : ${JSON.stringify(
             outcome.data
           )}`,
         },

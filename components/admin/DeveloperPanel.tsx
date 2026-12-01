@@ -138,8 +138,19 @@ function RoleMap() {
 }
 
 function TraceDetail({ trace }: { trace: AgentTrace }) {
+  const injectionRisk = trace.metadata?.injectionRisk;
+  const injectionSignals = trace.metadata?.injectionSignals;
+
   return (
     <div className="dev-trace__detail">
+      {injectionRisk === "high" ? (
+        <p className="dev-warning">
+          Tentative de prompt injection détectée
+          {Array.isArray(injectionSignals) && injectionSignals.length > 0
+            ? ` : ${injectionSignals.join(", ")}`
+            : "."}
+        </p>
+      ) : null}
       <div>
         <span>Réponse produite</span>
         <p>{trace.reply || "—"}</p>

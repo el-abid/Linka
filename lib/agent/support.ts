@@ -4,6 +4,10 @@ import { formatDeadline, getTicket, listTicketsByUser } from "./tickets";
 import { listSignals } from "./signals";
 import { describeSubscription, getSubscription } from "./subscriptions";
 import type { Ticket, TicketStatus } from "./types";
+import {
+  UNTRUSTED_DATA_RULE,
+  wrapUntrusted,
+} from "@/lib/security/prompt";
 
 export type SupportTool =
   | "ticket_status"
@@ -150,9 +154,11 @@ Outils disponibles :
 - none : aucune action possible
 Réponds uniquement par un JSON valide, sans texte autour :
 {"tool":"ticket_status|my_tickets|line_status|subscription_status|none","args":{}}
-${hasUser ? "L'usager est connecté." : "L'usager n'est pas connecté."}`,
+${hasUser ? "L'usager est connecté." : "L'usager n'est pas connecté."}
+
+${UNTRUSTED_DATA_RULE}`,
       },
-      { role: "user", content: query },
+      { role: "user", content: wrapUntrusted(query) },
     ],
     { maxTokens: 120, temperature: 0.1, timeoutMs: 8_000 }
   );
