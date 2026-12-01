@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 
 import { verifyPassword } from "@/lib/auth/password";
 import { createSession } from "@/lib/auth/session";
+import { createMfaChallenge } from "@/lib/auth/mfa";
 import { ensureDb, pool } from "@/lib/db";
 import {
   MAX_EMAIL_LENGTH,
@@ -21,6 +22,7 @@ type LoginRow = {
   id: number;
   password_hash: string;
   role: "admin" | "user";
+  mfa_enabled: boolean;
 };
 
 export async function POST(request: NextRequest) {
@@ -55,13 +57,22 @@ export async function POST(request: NextRequest) {
   await ensureDb();
 
   const { rows } = await pool.query<LoginRow>(
-    `SELECT id, password_hash, role FROM users WHERE email = $1`,
+    `SELECT id, password_hash, role, mfa_enabled FROM users WHERE email = $1`,
     [email]
   );
 
   const user = rows[0];
   if (!user || !verifyPassword(password, user.password_hash)) {
     return Response.json({ error: "invalid_credentials" }, { status: 401 });
+  }
+
+  if (user.role === "admin" && user.mfa_enabled) {
+    const challenge = await createMfaChallenge(user.id);
+    return Response.json({
+      mfaRequired: true,
+      challenge: challenge.token,
+      expiresAt: challenge.expiresAt,
+    });
   }
 
   await createSession(user.id);

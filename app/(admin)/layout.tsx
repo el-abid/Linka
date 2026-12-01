@@ -5,6 +5,7 @@ import "../globals.css";
 import "@/components/admin/admin.css";
 import "@/components/admin/developer.css";
 import "@/components/admin/monitoring.css";
+import "@/components/admin/security.css";
 
 export const metadata: Metadata = {
   title: "Console agents · CasaMove",

@@ -61,8 +61,15 @@ async function migrate() {
       phone         text,
       role          text NOT NULL DEFAULT 'user',
       locale        text NOT NULL DEFAULT 'fr',
+      mfa_secret    text,
+      mfa_enabled   boolean NOT NULL DEFAULT false,
+      mfa_recovery_codes jsonb NOT NULL DEFAULT '[]'::jsonb,
       created_at    timestamptz NOT NULL DEFAULT now()
     );
+
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS mfa_secret text;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS mfa_enabled boolean NOT NULL DEFAULT false;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS mfa_recovery_codes jsonb NOT NULL DEFAULT '[]'::jsonb;
 
     CREATE TABLE IF NOT EXISTS sessions (
       id         serial PRIMARY KEY,
@@ -73,6 +80,17 @@ async function migrate() {
     );
 
     CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions (user_id);
+
+    CREATE TABLE IF NOT EXISTS mfa_challenges (
+      token_hash text PRIMARY KEY,
+      user_id    integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      attempts   integer NOT NULL DEFAULT 0,
+      expires_at timestamptz NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT now()
+    );
+
+    CREATE INDEX IF NOT EXISTS mfa_challenges_user_idx
+      ON mfa_challenges (user_id, expires_at DESC);
 
     CREATE TABLE IF NOT EXISTS subscriptions (
       id         serial PRIMARY KEY,
@@ -261,6 +279,8 @@ async function migrate() {
       ON rate_limits (reset_at);
 
     DELETE FROM rate_limits WHERE reset_at < now() - interval '7 days';
+
+    DELETE FROM mfa_challenges WHERE expires_at < now() - interval '1 day';
 
     DELETE FROM agent_traces
     WHERE created_at < now() - interval '90 days';

@@ -15,6 +15,7 @@ import { AdminShell } from "./AdminShell";
 import { DeveloperPanel } from "./DeveloperPanel";
 import { MonitoringPanel } from "./MonitoringPanel";
 import { ProactivityPanel } from "./ProactivityPanel";
+import { SecurityPanel } from "./SecurityPanel";
 import { SupportChatModal } from "./SupportChatModal";
 import { TicketDetailPanel } from "./TicketDetailPanel";
 import { VocPanel } from "./VocPanel";
@@ -56,7 +57,7 @@ export function AdminConsole({ initialTickets }: { initialTickets: Ticket[] }) {
   const [now, setNow] = useState(0);
   const [mounted, setMounted] = useState(false);
   const [tab, setTab] = useState<
-    "queue" | "voc" | "success" | "monitoring" | "dev"
+    "queue" | "voc" | "success" | "monitoring" | "security" | "dev"
   >("queue");
 
   const filtered = useMemo(() => {
@@ -575,6 +576,8 @@ export function AdminConsole({ initialTickets }: { initialTickets: Ticket[] }) {
         <ProactivityPanel />
       ) : tab === "monitoring" ? (
         <MonitoringPanel />
+      ) : tab === "security" ? (
+        <SecurityPanel />
       ) : tab === "dev" ? (
         <DeveloperPanel />
       ) : (

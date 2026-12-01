@@ -62,7 +62,21 @@ En test, `RATE_LIMIT_DISABLED=true` évite de bloquer la suite Vitest. En produc
 
 La CSP autorise les tuiles OpenStreetMap, les styles inline nécessaires à React et les scripts inline de Next. Une CSP à nonce reste une amélioration V2.
 
-## 5. Prompt injection
+## 5. MFA admin
+
+La double authentification est optionnelle, par administrateur. Elle utilise TOTP :
+
+- secret base32 de 20 octets ;
+- code à 6 chiffres, période 30 secondes, fenêtre ±1 ;
+- compatible Google Authenticator, Authy et 1Password ;
+- 8 codes de secours à usage unique, stockés sous forme de hash ;
+- challenge de connexion de 5 minutes, token haché, 5 tentatives maximum.
+
+Le mot de passe seul ne crée plus de session si la MFA est active. Le login renvoie un challenge, puis `POST /api/auth/mfa/verify` vérifie le code et crée la session. La désactivation exige un code TOTP ou un code de secours.
+
+Limite connue : le secret TOTP est stocké en clair dans `users.mfa_secret`. Une compromission directe de Postgres permettrait de contourner la MFA. Le chiffrement du secret avec une clé d’environnement reste une amélioration V2.
+
+## 6. Prompt injection
 
 Les messages usager sont délimités par `<user_input>...</user_input>` avant chaque appel LLM. Les instructions système rappellent que ce bloc est une donnée non fiable. Les balises `system`, `assistant`, `developer` et `script` sont retirées du message.
 
@@ -70,23 +84,23 @@ Un détecteur heuristique signale les tentatives explicites : ignorer les instru
 
 Cette protection réduit le risque, elle ne garantit pas une immunité totale. Les contrôles de sortie, les outils autorisés et le HITL restent nécessaires.
 
-## 6. Rétention
+## 7. Rétention
 
 Les traces `agent_traces` sont purgées après 90 jours au démarrage. Les compteurs `rate_limits` expirés sont purgés après 7 jours.
 
-## 7. Risques résiduels
+## 8. Risques résiduels
 
 | Risque | Niveau | Commentaire |
 |---|---|---|
 | Prompt injection | Moyen | Délimitation, détection, outils autorisés et HITL. Pas d’immunité garantie. |
 | Consommation LLM | Moyen | Rate limiting ajouté, pas encore de quota budget par compte |
 | Fuite de données dans les traces | Moyen | Requêtes et réponses complètes, accès admin seulement, purge à 90 jours |
-| Authentification | Moyen | Pas de MFA, pas de vérification email, pas de verrouillage définitif |
+| Authentification | Faible | MFA admin livrée. Pas de vérification email ni verrouillage définitif |
 | En-têtes de sécurité | Faible | CSP avec `unsafe-inline`, pas de nonce |
 | Supervision | Faible | Monitoring applicatif, pas d’alerting externe |
 | Déploiement | Faible | Pas de CI, pas de scan d’image, pas de sauvegarde automatisée |
 
-## 8. CI et dépendances
+## 9. CI et dépendances
 
 GitHub Actions exécute à chaque push et pull request :
 
@@ -98,7 +112,7 @@ GitHub Actions exécute à chaque push et pull request :
 
 Dependabot ouvre chaque semaine les mises à jour npm et Docker. Le workflow est dans `.github/workflows/ci.yml`.
 
-## 9. Vérification
+## 10. Vérification
 
 ```bash
 npm run test
@@ -110,6 +124,6 @@ La suite couvre les en-têtes HTTP, les limites d’entrée, l’accès admin et
 curl -I http://localhost:3000/fr
 ```
 
-## 10. Reverse proxy
+## 11. Reverse proxy
 
 `clientIp()` lit `X-Forwarded-For`, `X-Real-IP` ou `CF-Connecting-IP`. En production, le reverse proxy doit écraser ces en-têtes. Si l’application est exposée directement, un client peut falsifier `X-Forwarded-For` et contourner la limite par IP.

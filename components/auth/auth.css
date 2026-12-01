@@ -242,3 +242,15 @@
     animation: none;
   }
 }
+
+.auth-back {
+  align-self: center;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}

@@ -62,6 +62,7 @@ Statuts : `pending`, `in_progress`, `resolved`, `rejected`.
 | `ProactivityPanel.tsx` | Perturbations, messages libres, relance automatique |
 | `DeveloperPanel.tsx` | Cartographie des rôles et journal des décisions |
 | `MonitoringPanel.tsx` | Latence, erreurs, tokens et coûts des agents |
+| `SecurityPanel.tsx` | MFA admin, codes de secours et état du compte |
 
 ### Proactivité
 
@@ -78,6 +79,10 @@ L'onglet « Développeur » de la console affiche la cartographie des rôles hum
 ### Monitoring
 
 L'onglet « Monitoring » agrège les traces sur 24 heures : runs, taux de succès, erreurs, HITL, latence moyenne et p95, tokens d'entrée et de sortie, coût estimé par opérateur et par intention. `lib/agent/monitoring.ts` calcule les KPI, `app/api/admin/monitoring/route.ts` les expose aux admins, `components/admin/MonitoringPanel.tsx` les affiche. L'usage réel est capté par `lib/agent/telemetry.ts` autour de chaque appel LLM. Les tarifs de référence sont réglables avec `MONITOR_INPUT_PRICE_PER_1M` et `MONITOR_OUTPUT_PRICE_PER_1M`.
+
+### Sécurité admin
+
+L'onglet « Sécurité » permet d'activer une MFA TOTP par administrateur. `lib/auth/totp.ts` implémente le code à 6 chiffres, `lib/auth/mfa.ts` gère le secret, les codes de secours et les challenges de connexion. Le login renvoie un challenge quand la MFA est active, puis `POST /api/auth/mfa/verify` crée la session. Les détails sont dans `docs/security.md`.
 
 ## 4. Flux d'une réclamation
 
