@@ -10,6 +10,16 @@ import {
   runWithUsage,
 } from "@/lib/agent/telemetry";
 import { getCurrentUser } from "@/lib/auth/session";
+import {
+  MAX_MESSAGE_LENGTH,
+  isValidSessionId,
+} from "@/lib/security/input";
+import {
+  bucketKey,
+  checkRateLimits,
+  clientIp,
+  rateLimitResponse,
+} from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,16 +58,39 @@ export async function POST(request: NextRequest, { params }: Context) {
     return Response.json({ error: "message_required" }, { status: 400 });
   }
 
+  if (message.length > MAX_MESSAGE_LENGTH) {
+    return Response.json({ error: "message_too_long" }, { status: 400 });
+  }
+
   const locale: Locale =
     typeof body?.locale === "string" && isLocale(body.locale)
       ? body.locale
       : "fr";
+  const rawSession = body?.sessionId;
+  if (
+    rawSession !== undefined &&
+    (typeof rawSession !== "string" || !isValidSessionId(rawSession.trim()))
+  ) {
+    return Response.json({ error: "invalid_session" }, { status: 400 });
+  }
   const sessionId =
-    typeof body?.sessionId === "string" && body.sessionId.length > 8
-      ? body.sessionId
+    typeof rawSession === "string" && rawSession.trim().length > 0
+      ? rawSession.trim()
       : `a2a-${provider}`;
 
   const user = await getCurrentUser();
+  const ip = clientIp(request);
+  const limited = await checkRateLimits([
+    { key: bucketKey(`a2a:${provider}:ip`, ip), limit: 30, windowSeconds: 300 },
+    {
+      key: bucketKey(`a2a:${provider}:day:ip`, ip),
+      limit: 200,
+      windowSeconds: 86_400,
+    },
+  ]);
+
+  if (limited) return rateLimitResponse(limited);
+
   const started = Date.now();
   const usage = createUsageTotals();
   const result = await runWithUsage(usage, () =>

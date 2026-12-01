@@ -6,6 +6,7 @@ CasaMove réunit un planificateur tramway et busway, le réseau de Casablanca, u
 - [Scénario de démonstration](docs/upgrade/06-demo-scenario.md)
 - [Données du réseau](docs/upgrade/01-network-data.md)
 - [Contrats de l’API de mobilité](docs/upgrade/03-api-integration-contracts.md)
+- [Sécurité et rate limiting](docs/security.md)
 
 ## Stack
 

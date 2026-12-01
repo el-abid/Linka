@@ -251,6 +251,17 @@ async function migrate() {
     CREATE INDEX IF NOT EXISTS agent_traces_provider_idx
       ON agent_traces (provider, created_at DESC);
 
+    CREATE TABLE IF NOT EXISTS rate_limits (
+      bucket_key text PRIMARY KEY,
+      count      integer NOT NULL DEFAULT 0,
+      reset_at   timestamptz NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS rate_limits_reset_idx
+      ON rate_limits (reset_at);
+
+    DELETE FROM rate_limits WHERE reset_at < now() - interval '7 days';
+
     INSERT INTO ticket_events
       (ticket_number, event, actor_email, detail, created_at)
     SELECT t.number, 'created', 'système', 'Dossier créé', t.created_at

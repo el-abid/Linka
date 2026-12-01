@@ -13,6 +13,10 @@ import {
   setTicketDraft,
 } from "@/lib/agent/tickets";
 import { getCurrentUser, isAdmin } from "@/lib/auth/session";
+import {
+  MAX_COMMENT_LENGTH,
+  MAX_DRAFT_LENGTH,
+} from "@/lib/security/input";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -44,6 +48,14 @@ export async function POST(
   const action = body?.action === "reject" ? "reject" : "approve";
   const comment = typeof body?.comment === "string" ? body.comment.trim() : "";
   const draft = typeof body?.draft === "string" ? body.draft.trim() : "";
+
+  if (comment.length > MAX_COMMENT_LENGTH) {
+    return Response.json({ error: "comment_too_long" }, { status: 400 });
+  }
+
+  if (draft.length > MAX_DRAFT_LENGTH) {
+    return Response.json({ error: "draft_too_long" }, { status: 400 });
+  }
 
   if (draft) {
     await setTicketDraft(id, draft);

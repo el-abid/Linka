@@ -14,6 +14,17 @@ import {
   runWithUsage,
 } from "@/lib/agent/telemetry";
 import type { Ticket } from "@/lib/agent/types";
+import {
+  MAX_MESSAGE_LENGTH,
+  isValidSessionId,
+  isValidTicketNumber,
+} from "@/lib/security/input";
+import {
+  bucketKey,
+  checkRateLimits,
+  clientIp,
+  rateLimitResponse,
+} from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -67,9 +78,16 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
 
   const message = typeof body?.message === "string" ? body.message.trim() : "";
+  const rawSession = body?.sessionId;
+  if (
+    rawSession !== undefined &&
+    (typeof rawSession !== "string" || !isValidSessionId(rawSession.trim()))
+  ) {
+    return Response.json({ error: "invalid_session" }, { status: 400 });
+  }
   const sessionId =
-    typeof body?.sessionId === "string" && body.sessionId.length > 8
-      ? body.sessionId
+    typeof rawSession === "string" && rawSession.trim().length > 0
+      ? rawSession.trim()
       : "anonymous";
 
   const locale: Locale =
@@ -91,7 +109,31 @@ export async function POST(request: NextRequest) {
     return Response.json({ error: "message_required" }, { status: 400 });
   }
 
+  if (message.length > MAX_MESSAGE_LENGTH) {
+    return Response.json({ error: "message_too_long" }, { status: 400 });
+  }
+
+  if (requestedTicket && !isValidTicketNumber(requestedTicket)) {
+    return Response.json({ error: "invalid_ticket" }, { status: 400 });
+  }
+
   const currentUser = await getCurrentUser();
+  const ip = clientIp(request);
+  const limited = await checkRateLimits([
+    { key: bucketKey("chat:ip", ip), limit: 30, windowSeconds: 300 },
+    { key: bucketKey("chat:day:ip", ip), limit: 200, windowSeconds: 86_400 },
+    ...(currentUser
+      ? [
+          {
+            key: bucketKey("chat:user", String(currentUser.id)),
+            limit: 60,
+            windowSeconds: 300,
+          },
+        ]
+      : []),
+  ]);
+
+  if (limited) return rateLimitResponse(limited);
 
   let activeTicket: Ticket | null = null;
   if (requestedTicket) {

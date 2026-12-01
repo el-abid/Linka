@@ -86,6 +86,7 @@ export default async function setup() {
         LLM_ENABLED: "false",
         EMBEDDINGS_ENABLED: "false",
         RENEWAL_AUTO: "false",
+        RATE_LIMIT_DISABLED: "true",
         COOKIE_SECURE: "false",
         PORT,
       },

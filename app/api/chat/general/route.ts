@@ -9,6 +9,16 @@ import {
   runWithUsage,
 } from "@/lib/agent/telemetry";
 import { getCurrentUser } from "@/lib/auth/session";
+import {
+  MAX_MESSAGE_LENGTH,
+  isValidSessionId,
+} from "@/lib/security/input";
+import {
+  bucketKey,
+  checkRateLimits,
+  clientIp,
+  rateLimitResponse,
+} from "@/lib/security/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,9 +52,16 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
   const message =
     typeof body?.message === "string" ? body.message.trim() : "";
+  const rawSession = body?.sessionId;
+  if (
+    rawSession !== undefined &&
+    (typeof rawSession !== "string" || !isValidSessionId(rawSession.trim()))
+  ) {
+    return Response.json({ error: "invalid_session" }, { status: 400 });
+  }
   const sessionId =
-    typeof body?.sessionId === "string" && body.sessionId.length > 8
-      ? body.sessionId
+    typeof rawSession === "string" && rawSession.trim().length > 0
+      ? rawSession.trim()
       : "anonymous";
   const locale: Locale =
     typeof body?.locale === "string" && isLocale(body.locale)
@@ -57,7 +74,32 @@ export async function POST(request: NextRequest) {
     return Response.json({ error: "message_required" }, { status: 400 });
   }
 
+  if (message.length > MAX_MESSAGE_LENGTH) {
+    return Response.json({ error: "message_too_long" }, { status: 400 });
+  }
+
   const user = await getCurrentUser();
+  const ip = clientIp(request);
+  const limited = await checkRateLimits([
+    { key: bucketKey("general:ip", ip), limit: 20, windowSeconds: 300 },
+    {
+      key: bucketKey("general:day:ip", ip),
+      limit: 120,
+      windowSeconds: 86_400,
+    },
+    ...(user
+      ? [
+          {
+            key: bucketKey("general:user", String(user.id)),
+            limit: 40,
+            windowSeconds: 300,
+          },
+        ]
+      : []),
+  ]);
+
+  if (limited) return rateLimitResponse(limited);
+
   const started = Date.now();
   const usage = createUsageTotals();
   const result = await runWithUsage(usage, () =>

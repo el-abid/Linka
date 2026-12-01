@@ -1,0 +1,91 @@
+# Sécurité
+
+## 1. Contrôles livrés
+
+| Contrôle | Mise en œuvre |
+|---|---|
+| Mots de passe | scrypt avec sel aléatoire, comparaison à temps constant |
+| Sessions | token aléatoire 32 octets, hash SHA-256 en base, cookie `httpOnly`, `SameSite=Lax`, 7 jours |
+| Accès admin | `requireAdmin` sur la console, `isAdmin` sur les API sensibles |
+| Dossiers usager | lecture limitée au propriétaire, à la session ou à un admin |
+| SQL | requêtes paramétrées, aucun SQL construit avec des entrées utilisateur |
+| XSS | rendu React échappé, aucun `dangerouslySetInnerHTML` |
+| Prompt injection | JSON strict, outils autorisés, preuve documentaire, HITL |
+| Actions sensibles | publication de réclamation réservée à un admin, CSAT unique |
+| Docker | image non-root, secrets hors image |
+| Dépendances | `npm audit` à 0 vulnérabilité |
+| Journalisation | traces agents, monitoring, événements dossier |
+
+## 2. Rate limiting
+
+Le rate limiting est stocké dans Postgres, table `rate_limits`, avec une clé hachée. Il fonctionne donc aussi avec plusieurs instances.
+
+| Route | Limite |
+|---|---|
+| `POST /api/chat` | 30 / 5 min par IP, 200 / jour par IP, 60 / 5 min par usager connecté |
+| `POST /api/chat/general` | 20 / 5 min par IP, 120 / jour par IP, 40 / 5 min par usager |
+| `POST /api/agents/[provider]` | 30 / 5 min par IP et par opérateur, 200 / jour |
+| `POST /api/auth/login` | 10 / 15 min par IP et par email |
+| `POST /api/auth/register` | 5 / heure par IP |
+
+Une réponse bloquée renvoie `429`, un champ `retryAfter` et l’en-tête `Retry-After`.
+
+En test, `RATE_LIMIT_DISABLED=true` évite de bloquer la suite Vitest. En production, la variable doit rester absente ou à `false`.
+
+## 3. Limites d’entrée
+
+| Champ | Limite |
+|---|---|
+| Message chat | 2 000 caractères |
+| Session | 8 à 128 caractères, `A-Z`, `a-z`, `0-9`, `_`, `-` |
+| Numéro de dossier | format `CM-AAAA-000000` |
+| Email | 254 caractères |
+| Mot de passe | 8 à 128 caractères |
+| Nom | 120 caractères |
+| Téléphone | 30 caractères |
+| Commentaire de décision | 2 000 caractères |
+| Brouillon de décision | 5 000 caractères |
+| Message support | 2 000 caractères |
+| Payload de signal | titre 120, corps 600, trois langues |
+
+## 4. En-têtes HTTP
+
+`next.config.mjs` applique sur toutes les routes :
+
+- `Content-Security-Policy`
+- `X-Content-Type-Options: nosniff`
+- `X-Frame-Options: DENY`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `Permissions-Policy: camera=(), microphone=(), geolocation=(self), payment=()`
+- `Strict-Transport-Security`
+- `X-DNS-Prefetch-Control: off`
+
+La CSP autorise les tuiles OpenStreetMap, les styles inline nécessaires à React et les scripts inline de Next. Une CSP à nonce reste une amélioration V2.
+
+## 5. Risques résiduels
+
+| Risque | Niveau | Commentaire |
+|---|---|---|
+| Prompt injection | Élevé | Les garde-fous réduisent l’impact mais ne garantissent pas l’immunité |
+| Consommation LLM | Moyen | Rate limiting ajouté, pas encore de quota budget par compte |
+| Fuite de données dans les traces | Moyen | Requêtes et réponses complètes, accès admin seulement, pas de rétention |
+| Authentification | Moyen | Pas de MFA, pas de vérification email, pas de verrouillage définitif |
+| En-têtes de sécurité | Faible | CSP avec `unsafe-inline`, pas de nonce |
+| Supervision | Faible | Monitoring applicatif, pas d’alerting externe |
+| Déploiement | Faible | Pas de CI, pas de scan d’image, pas de sauvegarde automatisée |
+
+## 6. Vérification
+
+```bash
+npm run test
+```
+
+La suite couvre les en-têtes HTTP, les limites d’entrée, l’accès admin et le rate limiter. Vérification manuelle :
+
+```bash
+curl -I http://localhost:3000/fr
+```
+
+## 7. Reverse proxy
+
+`clientIp()` lit `X-Forwarded-For`, `X-Real-IP` ou `CF-Connecting-IP`. En production, le reverse proxy doit écraser ces en-têtes. Si l’application est exposée directement, un client peut falsifier `X-Forwarded-For` et contourner la limite par IP.
