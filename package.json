@@ -31,6 +31,7 @@
     "docker:seed": "docker compose --profile seed run --rm seed",
     "docker:logs": "docker compose logs -f app",
     "typecheck": "tsc --noEmit",
+    "audit": "npm audit --omit=dev --audit-level=high",
     "format": "prettier --write \"**/*.{ts,tsx,json,css}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,json,css}\"",
     "check": "npm run typecheck && npm run test"

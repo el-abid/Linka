@@ -1,5 +1,7 @@
 # CasaMove
 
+[![CI](https://github.com/el-abid/casamove/actions/workflows/ci.yml/badge.svg)](https://github.com/el-abid/casamove/actions/workflows/ci.yml)
+
 CasaMove réunit un planificateur tramway et busway, le réseau de Casablanca, une console de supervision et les services d’assistance existants.
 
 - [Guide voyageur et supervision](docs/upgrade/04-user-guide.md)

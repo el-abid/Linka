@@ -86,7 +86,19 @@ Les traces `agent_traces` sont purgées après 90 jours au démarrage. Les compt
 | Supervision | Faible | Monitoring applicatif, pas d’alerting externe |
 | Déploiement | Faible | Pas de CI, pas de scan d’image, pas de sauvegarde automatisée |
 
-## 8. Vérification
+## 8. CI et dépendances
+
+GitHub Actions exécute à chaque push et pull request :
+
+1. `npm ci`
+2. `npm run typecheck`
+3. `npm audit --omit=dev --audit-level=high`
+4. `npm run test`
+5. `docker build`
+
+Dependabot ouvre chaque semaine les mises à jour npm et Docker. Le workflow est dans `.github/workflows/ci.yml`.
+
+## 9. Vérification
 
 ```bash
 npm run test
@@ -98,6 +110,6 @@ La suite couvre les en-têtes HTTP, les limites d’entrée, l’accès admin et
 curl -I http://localhost:3000/fr
 ```
 
-## 9. Reverse proxy
+## 10. Reverse proxy
 
 `clientIp()` lit `X-Forwarded-For`, `X-Real-IP` ou `CF-Connecting-IP`. En production, le reverse proxy doit écraser ces en-têtes. Si l’application est exposée directement, un client peut falsifier `X-Forwarded-For` et contourner la limite par IP.
