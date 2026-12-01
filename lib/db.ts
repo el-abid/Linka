@@ -166,6 +166,10 @@ async function migrate() {
         resolved_at = COALESCE(resolved_at, created_at)
     WHERE status = 'approved';
 
+    UPDATE tickets SET theme = 'ponctualité' WHERE theme = 'ponctualitÃ©';
+    UPDATE tickets SET theme = 'propreté' WHERE theme = 'propretÃ©';
+    UPDATE tickets SET theme = 'sécurité' WHERE theme = 'sÃ©curitÃ©';
+
     CREATE INDEX IF NOT EXISTS tickets_sentiment_idx
       ON tickets (sentiment, created_at DESC);
 

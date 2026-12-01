@@ -18,6 +18,8 @@ if (-not $db) {
   $db = "postgresql://casamove@127.0.0.1:5544/casamove"
 }
 
+$env:PGCLIENTENCODING = "UTF8"
+
 & "C:\Program Files\PostgreSQL\18\bin\psql.exe" `
   $db `
   -f (Join-Path $PSScriptRoot "seed.sql")
