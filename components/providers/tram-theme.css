@@ -1,0 +1,665 @@
+/* Thème Linka appliqué aux sous-sites CasaMove et Casabus.
+   S'ajoute à .portal-theme (couleurs, police, chat) défini dans portal.css.
+   Les couleurs des lignes et des alertes ne sont pas modifiées. */
+.tram-theme {
+  --mob-navy: var(--night);
+  --mob-teal: var(--majorelle);
+  --mob-cloud: var(--white);
+  --mob-muted: var(--muted);
+  --mob-border: var(--line);
+  --mob-amber: var(--saffron);
+
+  --green: var(--majorelle);
+  --teal: var(--majorelle);
+  --teal-700: var(--majorelle);
+  --teal-soft: var(--mist);
+  --ink-2: var(--night);
+  --field-line: #7d8ab5;
+  --select: #dbe4f8;
+
+  min-height: 100vh;
+  background: var(--white);
+  color: var(--night);
+}
+
+/* En-tête et pied de page alignés sur la largeur du contenu */
+.tram-theme :is(.site-header, .footer) > .container {
+  max-width: 1400px;
+  padding-inline: clamp(16px, 3.6vw, 48px);
+}
+
+/* ---------- En-tête ---------- */
+
+.tram-theme .site-header :is(.nav a, .nav__logout) {
+  white-space: nowrap;
+}
+
+@media (min-width: 1181px) {
+  .tram-theme .site-header__inner {
+    gap: 20px;
+  }
+
+  .tram-theme .site-header .nav > a {
+    padding-inline: 10px;
+  }
+
+  .tram-theme .header__actions {
+    display: none;
+  }
+}
+
+.tram-theme .site-header {
+  border-color: var(--line);
+  backdrop-filter: none;
+}
+
+.tram-theme .site-header__inner {
+  min-height: 72px;
+}
+
+.tram-theme .site-header .nav a.is-active {
+  color: var(--majorelle);
+  background: var(--mist);
+}
+
+.tram-theme .site-header a:focus-visible {
+  outline-color: var(--majorelle);
+}
+
+.tram-theme .lang a {
+  color: var(--muted);
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+.tram-theme .lang a:hover {
+  color: var(--majorelle);
+  background: var(--mist);
+}
+
+.tram-theme .lang a[aria-current="true"] {
+  color: var(--white);
+  background: var(--majorelle);
+}
+
+.tram-theme .site-header .nav a.nav__register {
+  background: var(--majorelle);
+}
+
+.tram-theme .site-header .nav a.nav__register:hover {
+  background: var(--night);
+}
+
+.tram-theme .nav__logout {
+  color: var(--majorelle);
+}
+
+.tram-theme .nav__logout:hover {
+  color: var(--majorelle);
+  background: var(--mist);
+}
+
+/* ---------- Titres ---------- */
+
+.tram-theme .mob-site :is(h1, h2, h3) {
+  font-family: var(--display);
+  letter-spacing: -0.01em;
+}
+
+.tram-theme .mob-site h1 {
+  font-weight: 800;
+}
+
+.tram-theme .mob-site :is(h2, h3) {
+  font-weight: 700;
+}
+
+.tram-theme .mob-page-header h1,
+.tram-theme .mob-section-heading h2 {
+  color: var(--majorelle);
+}
+
+.tram-theme .mob-section-heading h2 {
+  font-size: 1.75rem;
+}
+
+[dir="rtl"] .tram-theme .mob-site :is(h1, h2, h3) {
+  letter-spacing: 0;
+}
+
+[dir="rtl"] .tram-theme .mob-page-header h1 {
+  line-height: 1.35;
+}
+
+/* ---------- Accueil ---------- */
+
+.tram-theme .mob-hero {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--majorelle);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' fill='none' stroke='%23fff' stroke-opacity='.09' stroke-width='1.5'%3E%3Cpath d='M28 28h40v40H28zM48 19.7 76.3 48 48 76.3 19.7 48zM48 0v19.7M48 76.3V96M0 48h19.7M76.3 48H96'/%3E%3C/svg%3E");
+  background-position: 0 0;
+  background-repeat: repeat;
+  background-size: 96px 96px;
+}
+
+/* La photo garde son format 2:1 et se fond dans le bleu, sans coupure */
+.tram-theme .mob-hero::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: -1;
+  aspect-ratio: 2 / 1;
+  max-width: 100%;
+  border-radius: inherit;
+  background:
+    linear-gradient(90deg, #142766eb 0%, #1a3180c2 48%, #1f3a9340 78%),
+    url("/casamove-boulevard.webp") center / cover;
+  mask-image: linear-gradient(90deg, #000 66%, transparent 100%);
+}
+
+[dir="rtl"] .tram-theme .mob-hero::before {
+  background-image:
+    linear-gradient(270deg, #142766eb 0%, #1a3180c2 48%, #1f3a9340 78%),
+    url("/casamove-boulevard.webp");
+  mask-image: linear-gradient(270deg, #000 66%, transparent 100%);
+}
+
+.tram-theme .mob-hero-caption {
+  color: var(--saffron);
+  font-size: 1rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.tram-theme .mob-hero-caption svg {
+  color: inherit;
+}
+
+.tram-theme .mob-hero h1 {
+  color: var(--white);
+  font-size: clamp(2.5rem, 4.4vw, 4rem);
+  line-height: 1.04;
+  text-wrap: balance;
+}
+
+[dir="rtl"] .tram-theme .mob-hero h1 {
+  line-height: 1.3;
+}
+
+.tram-theme .mob-hero p {
+  color: #eef2fb;
+}
+
+.tram-theme .mob-hero .mob-hero-link {
+  border-color: #ffffff80;
+  background: #14276699;
+}
+
+.tram-theme .mob-hero .mob-hero-link:hover {
+  background: var(--night);
+}
+
+.tram-theme .mob-hero .mob-hero-link:focus-visible {
+  outline-color: var(--white);
+}
+
+.tram-theme .mob-hero .mob-card {
+  box-shadow: none;
+}
+
+/* ---------- Boutons et champs ---------- */
+
+.tram-theme :is(.mob-button, .mob-filters button) {
+  border-radius: 999px;
+  border-color: var(--field-line);
+  padding-inline: 18px;
+}
+
+.tram-theme .mob-swap {
+  border-radius: 50%;
+  border-color: var(--field-line);
+  padding: 0;
+  width: 46px;
+}
+
+.tram-theme :is(.mob-button, .mob-swap, .mob-filters button):hover {
+  border-color: var(--majorelle);
+  background: var(--mist);
+}
+
+.tram-theme .mob-filters button[aria-pressed="true"] {
+  border-color: var(--majorelle);
+  box-shadow: inset 0 0 0 1px var(--majorelle);
+  color: var(--majorelle);
+  background: var(--select);
+}
+
+.tram-theme .mob-site .mob-primary {
+  border-color: var(--majorelle);
+  background: var(--majorelle);
+  box-shadow: none;
+}
+
+.tram-theme .mob-site .mob-primary:hover {
+  border-color: var(--night);
+  background: var(--night);
+}
+
+.tram-theme .mob-site .mob-hero .mob-primary {
+  border-color: var(--saffron);
+  background: var(--saffron);
+  color: var(--night);
+  box-shadow: none;
+}
+
+.tram-theme .mob-site .mob-hero .mob-primary:hover {
+  border-color: var(--cedar);
+  background: var(--cedar);
+}
+
+.tram-theme .mob-site :is(input:not([type="checkbox"]), select, textarea) {
+  border-color: var(--field-line);
+  border-radius: 12px;
+}
+
+.tram-theme
+  .mob-site
+  :is(input:not([type="checkbox"]), select, textarea):focus-visible {
+  border-color: var(--majorelle);
+  box-shadow: 0 0 0 3px #1f3a9340;
+}
+
+.tram-theme .mob-site :is(a, button, summary, [tabindex]):focus-visible {
+  outline-color: var(--majorelle);
+}
+
+.tram-theme .mob-site :is(input, textarea)::placeholder {
+  color: var(--muted);
+}
+
+.tram-theme .mob-suggestions {
+  border-color: var(--line);
+}
+
+.tram-theme
+  .mob-suggestions
+  [role="option"]:is(:hover, [aria-selected="true"]) {
+  background: var(--select);
+  color: var(--night);
+}
+
+/* ---------- Cartes, plan et listes ---------- */
+
+.tram-theme .mob-status,
+.tram-theme .mob-map {
+  border-radius: 20px;
+  box-shadow: none;
+}
+
+.tram-theme .mob-line-grid a {
+  box-shadow: none;
+}
+
+.tram-theme .mob-line-grid a:hover {
+  border-inline-color: var(--majorelle);
+  border-block-end-color: var(--majorelle);
+  box-shadow: none;
+}
+
+.tram-theme .mob-shortcuts a {
+  border-color: transparent;
+  background: var(--mist);
+}
+
+.tram-theme .mob-shortcuts a:hover {
+  border-color: var(--majorelle);
+}
+
+.tram-theme .mob-route-metrics > * {
+  color: var(--night);
+  background: var(--select);
+}
+
+.tram-theme .mob-map-viewport {
+  background-color: var(--mist);
+}
+
+.tram-theme .mob-svg-label {
+  fill: var(--night);
+  stroke: var(--mist);
+}
+
+.tram-theme .mob-directory button {
+  border-color: var(--line);
+  background: var(--mist);
+}
+
+.tram-theme .mob-directory button:is(:hover, [aria-pressed="true"]) {
+  background: var(--select);
+}
+
+.tram-theme .mob-notices li[data-read="false"] {
+  background: var(--mist);
+}
+
+/* ---------- Chat ---------- */
+
+.tram-theme .chat__avatar {
+  overflow: hidden;
+  border-radius: 10px;
+  background: none;
+}
+
+/* ---------- Pied de page ---------- */
+
+.tram-theme .footer {
+  background: var(--majorelle);
+  padding-block-start: 56px;
+}
+
+.tram-theme .footer :is(p, a, small, .footer__bottom, .footer__contact) {
+  color: #dfe6fa;
+}
+
+.tram-theme .footer :is(p, a, .footer__contact) {
+  font-size: 14px;
+}
+
+.tram-theme .footer small {
+  font-size: 13px;
+}
+
+.tram-theme .footer h3 {
+  font-family: var(--display);
+  font-size: 18px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.tram-theme .footer a:hover {
+  color: var(--saffron);
+}
+
+.tram-theme .footer :focus-visible {
+  outline-color: var(--white);
+}
+
+.tram-theme .footer__bottom {
+  border-color: #ffffff40;
+}
+
+/* L'icône bleue se fond dans le pied de page : on aligne l'arche */
+.tram-theme .footer .casamove-logo {
+  height: 56px;
+  margin-left: -10px;
+}
+
+[dir="rtl"] .tram-theme .footer .casamove-logo {
+  margin-left: 0;
+}
+
+@media (min-width: 861px) {
+  .tram-theme .footer__bottom {
+    padding-inline-end: 176px;
+  }
+}
+
+@media (max-width: 860px) {
+  .tram-theme .footer__bottom {
+    padding-block-end: 88px;
+  }
+}
+
+@media (max-width: 760px) {
+  .tram-theme .mob-hero {
+    background-position: 0 0;
+    background-size: 96px 96px;
+  }
+
+  .tram-theme .mob-hero::before,
+  [dir="rtl"] .tram-theme .mob-hero::before {
+    width: 100%;
+    aspect-ratio: auto;
+    background-image:
+      linear-gradient(#142766d9, #1f3a93b3), url("/casamove-boulevard.webp");
+    mask-image: none;
+  }
+}
+
+/* ---------- Casabus ---------- */
+
+.bus-theme .footer .casamove-logo {
+  margin-left: -6px;
+}
+
+.tram-theme .bus-hero {
+  position: relative;
+  padding-inline-end: clamp(300px, 34vw, 480px);
+  background-color: var(--majorelle);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' fill='none' stroke='%23fff' stroke-opacity='.07' stroke-width='1.5'%3E%3Cpath d='M28 28h40v40H28zM48 19.7 76.3 48 48 76.3 19.7 48zM48 0v19.7M48 76.3V96M0 48h19.7M76.3 48H96'/%3E%3C/svg%3E");
+}
+
+/* Le bus du logo, posé sur le bas du bloc */
+.bus-hero__art {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-end: clamp(28px, 6vw, 88px);
+  width: clamp(220px, 25vw, 340px);
+  height: auto;
+}
+
+.tram-theme .bus-kicker {
+  color: var(--saffron);
+  font-size: 1rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.tram-theme .bus-hero h1 {
+  max-width: none;
+  color: var(--white);
+  font-size: clamp(2.25rem, 3.4vw, 3.25rem);
+  line-height: 1.04;
+  text-wrap: balance;
+}
+
+[dir="rtl"] .tram-theme .bus-hero h1 {
+  line-height: 1.3;
+}
+
+.tram-theme .bus-hero p,
+.tram-theme .bus-stats span {
+  color: #dfe6fa;
+}
+
+.tram-theme .bus-stats b {
+  font-family: var(--display);
+  font-size: 32px;
+}
+
+.tram-theme .bus-stats span {
+  font-size: 14px;
+}
+
+.tram-theme :is(.bus-list, .bus-detail) {
+  box-shadow: none;
+}
+
+.tram-theme .bus-search {
+  padding-block: 2px;
+  border-color: var(--field-line);
+}
+
+.tram-theme .bus-search:focus-within {
+  border-color: var(--majorelle);
+  box-shadow: 0 0 0 3px #1f3a9340;
+}
+
+/* Un seul cadre : celui du bloc de recherche */
+.tram-theme .bus-page .bus-search input:not([type="checkbox"]) {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.tram-theme .bus-line:hover {
+  border-color: var(--majorelle);
+  border-inline-start-color: var(--line-color, var(--majorelle));
+  background: var(--mist);
+}
+
+.tram-theme .bus-line.is-selected {
+  background: var(--select);
+  box-shadow: none;
+}
+
+.tram-theme .bus-line__route b {
+  font-size: 15px;
+}
+
+.tram-theme
+  :is(
+    .bus-line__route small,
+    .bus-line__meta,
+    .bus-count,
+    .bus-hint,
+    .bus-data,
+    .bus-facts,
+    .bus-stops time,
+    .bus-about
+  ) {
+  font-size: 13px;
+}
+
+.tram-theme .bus-detail__head .bus-badge {
+  justify-self: start;
+}
+
+.tram-theme .bus-detail__empty {
+  align-content: center;
+}
+
+.tram-theme .footer__links {
+  color: #dfe6fa;
+  font-size: 14px;
+}
+
+.tram-theme .footer__links span {
+  color: inherit;
+}
+
+.bus-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-block-end: 16px;
+  padding: 0 16px;
+  border: 1px solid var(--field-line);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--majorelle);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.bus-back:hover {
+  border-color: var(--majorelle);
+  background: var(--mist);
+}
+
+.tram-theme .bus-detail {
+  scroll-margin-top: 84px;
+}
+
+/* Chiffres clés : valeur au-dessus, légende en dessous */
+.tram-theme .bus-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 12px;
+  margin-block-start: 8px;
+}
+
+.tram-theme .bus-facts b {
+  display: block;
+  font-family: var(--display);
+  font-size: 20px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* Arrêts reliés par un trait à la couleur de la ligne */
+.tram-theme .bus-stops {
+  padding-inline-end: 12px;
+}
+
+.tram-theme .bus-dot {
+  position: relative;
+  justify-self: center;
+  width: 12px;
+  height: 12px;
+  border: 3px solid var(--line-color, var(--majorelle));
+  background: var(--white);
+}
+
+.tram-theme .bus-stops li::before {
+  content: "";
+  position: absolute;
+  inset-block: -1px 0;
+  inset-inline-start: 5.5px;
+  width: 3px;
+  background: var(--line-color, var(--majorelle));
+}
+
+.tram-theme .bus-stops li:first-child::before {
+  inset-block-start: 50%;
+}
+
+.tram-theme .bus-stops li:last-child::before {
+  inset-block-end: 50%;
+}
+
+.tram-theme .bus-search input {
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 960px) {
+  .bus-theme .bus-body:not(.has-selection) .bus-detail {
+    display: none;
+  }
+}
+
+.tram-theme .bus-stops li {
+  position: relative;
+  min-height: 44px;
+  font-size: 15px;
+}
+
+.tram-theme .bus-detail h2 {
+  font-size: 1.375rem;
+}
+
+.tram-theme .bus-detail h3 {
+  color: var(--majorelle);
+  font-size: 1.125rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+@media (max-width: 760px) {
+  .tram-theme .bus-hero {
+    padding: 28px 20px 0;
+    border-radius: 20px;
+  }
+
+  .bus-hero__art {
+    position: static;
+    justify-self: center;
+    width: 200px;
+    margin-block-start: 16px;
+  }
+}

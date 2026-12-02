@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 
 import { ChatWidget } from "@/components/chat/ChatWidget";
 import "@/components/bus/bus.css";
+import "@/components/portal/portal.css";
+import "@/components/providers/tram-theme.css";
 import { ProviderScope } from "@/components/providers/ProviderContext";
 import { Footer } from "@/components/site/Footer";
 import { Header } from "@/components/site/Header";
@@ -29,8 +31,8 @@ export default async function ProviderLayout({
   const base = `/${locale}/${provider}`;
   const user = await getCurrentUser();
 
-  return (
-    <ProviderScope value={{ id: config.id, base }}>
+  const site = (
+    <>
       <Header
         dict={dict}
         locale={locale}
@@ -54,6 +56,18 @@ export default async function ProviderLayout({
       {config.id === "tram" || config.id === "bus" ? (
         <ChatWidget key={`${locale}-${provider}`} dict={dict} locale={locale} />
       ) : null}
+    </>
+  );
+
+  return (
+    <ProviderScope value={{ id: config.id, base }}>
+      {config.status === "live" ? (
+        <div className={`portal-theme tram-theme ${config.id}-theme`}>
+          {site}
+        </div>
+      ) : (
+        site
+      )}
     </ProviderScope>
   );
 }

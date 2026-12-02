@@ -5,7 +5,7 @@ const index = { fr: 0, ar: 1, en: 2 } as const;
 const texts = {
   kicker: ["Bus urbain · ALSA Al Baida", "حافلات حضرية · ألسا البضاء", "Urban bus · ALSA Al Baida"],
   title: [
-    "Le réseau de bus de Casablanca et Mohammedia.",
+    "Le réseau de bus de Casablanca et Mohammedia.",
     "شبكة حافلات الدار البيضاء والمحمدية.",
     "The bus network of Casablanca and Mohammedia.",
   ],
@@ -41,6 +41,7 @@ const texts = {
   first: ["Premier départ", "أول انطلاقة", "First departure"],
   last: ["Dernier départ", "آخر انطلاقة", "Last departure"],
   minutes: ["min", "د", "min"],
+  back: ["Toutes les lignes", "كل الخطوط", "All lines"],
   line: ["Ligne", "الخط", "Line"],
   data: [
     "Données Casabus / ALSA collectées le",

@@ -65,9 +65,9 @@ export function Icon({ name, size = 20 }: { name: IconKey; size?: number }) {
   if (name === "car") {
     return (
       <svg {...common}>
-        <path d="M4 15h16M5 15l1.5-5h11L19 15M7 15v3M17 15v3" />
-        <circle cx="8" cy="12.5" r="1" />
-        <circle cx="16" cy="12.5" r="1" />
+        <path d="M4 11.5 6 5h12l2 6.5V18H4ZM4 11.5h16M6.5 18v2M17.5 18v2" />
+        <circle cx="8" cy="14.8" r="1" />
+        <circle cx="16" cy="14.8" r="1" />
       </svg>
     );
   }

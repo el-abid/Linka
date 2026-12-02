@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 
+import { ArchShape } from "@/components/brand/LinkaLogo";
 import { Icon } from "@/components/ui/Icon";
 import type { Locale } from "@/content/dictionary";
 import type { Provider } from "@/content/providers";
@@ -33,31 +34,30 @@ export function ProviderCard({
       data-reveal
       style={
         {
-          "--card-accent": provider.accent,
-          "--card-soft": provider.accentSoft,
           "--reveal-delay": `${delay}ms`,
         } as CSSProperties
       }
     >
-      <div className="provider-card__top">
-        <span className="provider-card__icon">
-          <Icon name={icons[provider.id]} size={26} />
+      <span className="provider-card__icon">
+        <ArchShape className="provider-card__arch" />
+        <Icon name={icons[provider.id]} size={live ? 72 : 34} />
+      </span>
+
+      <div className="provider-card__body">
+        <h3>{provider.name}</h3>
+        <span className="provider-card__mode">
+          {provider.mode[locale]} · {provider.operator}
         </span>
-        <span className={`provider-status provider-status--${provider.status}`}>
-          {portalText(locale, live ? "live" : "soon")}
-        </span>
+        <p>{provider.tagline[locale]}</p>
+        {live ? (
+          <>
+            <p>{provider.description[locale]}</p>
+            <span className="provider-card__cta">
+              {portalText(locale, "open")} <span aria-hidden>→</span>
+            </span>
+          </>
+        ) : null}
       </div>
-
-      <h2>{provider.name}</h2>
-      <span className="provider-card__mode">
-        {provider.mode[locale]} · {provider.operator}
-      </span>
-      <p>{provider.tagline[locale]}</p>
-
-      <span className="provider-card__cta">
-        {portalText(locale, live ? "open" : "soon")}{" "}
-        {live ? <span aria-hidden>→</span> : null}
-      </span>
     </Link>
   );
 }
