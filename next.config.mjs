@@ -37,6 +37,7 @@ const securityHeaders = [
 const nextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  allowedDevOrigins: ["127.0.0.1"],
   outputFileTracingIncludes: {
     "/*": ["./lib/agent/embeddings.json"],
   },
