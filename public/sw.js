@@ -1,4 +1,4 @@
-const CACHE = "casamove-public-2026-11-27.1";
+const CACHE = "casamove-public-2026-12-02.3";
 const LOCALES = ["fr", "ar", "en"];
 const SHELLS = LOCALES.flatMap((locale) => [
   `/${locale}`,
@@ -14,6 +14,11 @@ const STATIC = [
   "/casamove-192.png",
   "/casamove-512.png",
   "/casamove-maskable.png",
+  "/brand/linka-logo.png",
+  "/brand/linka-wordmark-white.png",
+  "/brand/casamove-logo.svg",
+  "/brand/casamove-logo-white.svg",
+  "/brand/casamove-mark.svg",
   "/casamove-boulevard.webp",
 ];
 

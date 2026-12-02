@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { alsaText, type AlsaLabel } from "@/content/alsa";
 import network from "@/content/providers/alsa/network.json";
@@ -53,10 +53,22 @@ const clock = (value: string | null) => (value ? value.slice(0, 5) : "—");
 
 const clean = (value: string | null) =>
   (value ?? "")
-    .replace(/^_+/, "")
+    .replace(/^_+|_+\s*$/g, "")
     .replace(/A EROPORT/g, "AÉROPORT")
     .replace(/\s+/g, " ")
     .trim();
+
+/** Nom d'un terminus sans le préfixe répété dans les données sources. */
+const place = (value: string | null) =>
+  clean(value)
+    .replace(/^TER(MINUS)?\s+/i, "")
+    .trim();
+
+const count = (value: number, locale: Locale) =>
+  String(value).replace(
+    /\B(?=(\d{3})+$)/g,
+    locale === "fr" ? "\u202f" : locale === "en" ? "," : ""
+  );
 
 export function BusHome({ locale }: { locale: Locale }) {
   const t = (label: AlsaLabel) => alsaText(locale, label);
@@ -74,6 +86,27 @@ export function BusHome({ locale }: { locale: Locale }) {
   }, [query]);
 
   const selected = data.routes.find((route) => route.id === selectedId);
+  const detailRef = useRef<HTMLElement>(null);
+  const linesRef = useRef<HTMLDivElement>(null);
+
+  // Écran étroit : le détail passe au-dessus de la liste, on l'amène à l'écran
+  useEffect(() => {
+    if (selectedId && window.matchMedia("(max-width: 960px)").matches) {
+      detailRef.current?.scrollIntoView({ block: "start" });
+    }
+  }, [selectedId]);
+
+  function closeDetail() {
+    const line = linesRef.current?.querySelector<HTMLElement>(
+      '[aria-pressed="true"]'
+    );
+    setSelectedId(null);
+    // Après le rendu : la liste a repris sa place
+    requestAnimationFrame(() => {
+      if (line) line.focus();
+      else linesRef.current?.scrollIntoView({ block: "start" });
+    });
+  }
 
   return (
     <main id="main-content" className="mob-site bus-page">
@@ -87,7 +120,7 @@ export function BusHome({ locale }: { locale: Locale }) {
             <span>{t("lines")}</span>
           </div>
           <div>
-            <b>{uniqueStops}</b>
+            <b>{count(uniqueStops, locale)}</b>
             <span>{t("stops")}</span>
           </div>
           <div>
@@ -95,6 +128,13 @@ export function BusHome({ locale }: { locale: Locale }) {
             <span>{t("cities")}</span>
           </div>
         </div>
+        <img
+          className="bus-hero__art"
+          src="/brand/casabus-bus.svg"
+          width={296}
+          height={340}
+          alt=""
+        />
       </section>
 
       <div className={`bus-body${selected ? " has-selection" : ""}`}>
@@ -113,7 +153,7 @@ export function BusHome({ locale }: { locale: Locale }) {
           </div>
           <p className="bus-hint">{t("searchHint")}</p>
 
-          <div className="bus-lines">
+          <div className="bus-lines" ref={linesRef}>
             {routes.map((route) => (
               <button
                 key={route.id}
@@ -136,8 +176,13 @@ export function BusHome({ locale }: { locale: Locale }) {
                   {route.shortName}
                 </span>
                 <span className="bus-line__route">
-                  <b>{clean(route.from) || t("terminus")}</b>
-                  <small>{clean(route.to)}</small>
+                  <b>{place(route.from) || t("terminus")}</b>
+                  <small>
+                    <span className="mob-arrow" aria-hidden>
+                      →
+                    </span>{" "}
+                    {place(route.to)}
+                  </small>
                 </span>
                 <span className="bus-line__meta">
                   {route.frequencyMinutes
@@ -160,13 +205,25 @@ export function BusHome({ locale }: { locale: Locale }) {
           </p>
         </section>
 
-        <aside className="bus-detail" aria-live="polite">
+        <aside
+          className="bus-detail"
+          aria-live="polite"
+          ref={detailRef}
+          style={
+            selected
+              ? { ["--line-color" as string]: selected.color }
+              : undefined
+          }
+        >
           {selected ? (
             <>
-              <header
-                className="bus-detail__head"
-                style={{ ["--line-color" as string]: selected.color }}
-              >
+              <button type="button" className="bus-back" onClick={closeDetail}>
+                <span className="mob-arrow" aria-hidden>
+                  ←
+                </span>{" "}
+                {t("back")}
+              </button>
+              <header className="bus-detail__head">
                 <span
                   className="bus-badge"
                   style={{
@@ -177,15 +234,24 @@ export function BusHome({ locale }: { locale: Locale }) {
                   {selected.shortName}
                 </span>
                 <h2>
-                  {clean(selected.from)} <span aria-hidden>→</span>{" "}
-                  {clean(selected.to)}
+                  {place(selected.from)}{" "}
+                  <span className="mob-arrow" aria-hidden>
+                    →
+                  </span>{" "}
+                  {place(selected.to)}
                 </h2>
                 <div className="bus-facts">
                   <span>
-                    <b>{selected.frequencyMinutes ?? "—"}</b> {t("minutes")}
+                    <b>
+                      {selected.frequencyMinutes ?? "—"} {t("minutes")}
+                    </b>{" "}
+                    {t("frequency")}
                   </span>
                   <span>
-                    <b>{selected.durationMinutes ?? "—"}</b> {t("minutes")}
+                    <b>
+                      {selected.durationMinutes ?? "—"} {t("minutes")}
+                    </b>{" "}
+                    {t("duration")}
                   </span>
                   <span>
                     <b>{selected.stops.length}</b> {t("stops")}

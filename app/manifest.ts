@@ -3,14 +3,14 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Mobility Maroc",
-    short_name: "Mobility",
+    name: "Linka",
+    short_name: "Linka",
     description: "Tous vos transports au Maroc, un seul point d'entrée",
     start_url: "/fr",
     scope: "/",
     display: "standalone",
-    background_color: "#f6f3ec",
-    theme_color: "#0b1728",
+    background_color: "#1f3a93",
+    theme_color: "#1f3a93",
     icons: [
       {
         src: "/casamove-192.png",

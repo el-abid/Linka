@@ -3,6 +3,9 @@ import { contact, socials } from "@/content/site";
 import type { Dict, Locale } from "@/content/dictionary";
 import { mobilityText } from "@/content/mobility";
 import type { ProviderId } from "@/content/providers";
+import { CasabusLogo } from "@/components/brand/CasabusLogo";
+import { CasaMoveLogo } from "@/components/brand/CasaMoveLogo";
+import { portalText } from "@/content/portal";
 import { BrandMark } from "./BrandMark";
 
 export function Footer({
@@ -32,8 +35,16 @@ export function Footer({
         <div className="footer__grid">
           <div>
             <Link href={base} className="brand">
-              <BrandMark provider={provider} brand={brand} accent={accent} />
-              {brand}
+              {provider === "tram" ? (
+                <CasaMoveLogo tone="light" />
+              ) : provider === "bus" ? (
+                <CasabusLogo tone="light" />
+              ) : (
+                <>
+                  <BrandMark provider={provider} brand={brand} accent={accent} />
+                  {brand}
+                </>
+              )}
             </Link>
             <p>{tagline}</p>
           </div>
@@ -97,7 +108,11 @@ export function Footer({
         </div>
 
         <div className="footer__bottom">
-          <span>{dict.footer.rights}</span>
+          <span>
+            {provider === "tram"
+              ? dict.footer.rights
+              : portalText(locale, "rights")}
+          </span>
           {live ? (
             <div className="footer__socials">
               {socials.map((social) => (

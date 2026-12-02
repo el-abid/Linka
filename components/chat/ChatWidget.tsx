@@ -710,7 +710,19 @@ export function ChatWidget({
     <section className="chat" aria-label={title}>
       <header className="chat__head">
         <div className="chat__avatar" aria-hidden>
-          {isGeneral ? "MI" : isBus ? "CB" : "CM"}
+          {isGeneral ? (
+            "MI"
+          ) : (
+            <img
+              className="chat__mark"
+              src={
+                isBus ? "/brand/casabus-mark.svg" : "/brand/casamove-mark.svg"
+              }
+              width={36}
+              height={36}
+              alt=""
+            />
+          )}
         </div>
         <div>
           <div className="chat__title">{title}</div>
