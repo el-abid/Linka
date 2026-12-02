@@ -100,6 +100,16 @@ export function Header({
             );
           })}
 
+          {nav === "full" ? (
+            <a
+              href={`/${locale}`}
+              className={pathname === `/${locale}` ? "is-active" : undefined}
+              onClick={() => setOpen(false)}
+            >
+              {portalText(locale, "portal")}
+            </a>
+          ) : null}
+
           <div className="nav__extras">
             <div className="lang" aria-label={dict.a11y.language}>
               {locales.map((item) => (
