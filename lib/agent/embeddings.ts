@@ -70,8 +70,7 @@ export async function embedTexts(
     });
 
     if (!response.ok) {
-      const body = await response.text().catch(() => "");
-      console.warn(`[embed] ${response.status} ${body.slice(0, 160)}`);
+      console.warn(`[embed] HTTP ${response.status}`);
       return null;
     }
 

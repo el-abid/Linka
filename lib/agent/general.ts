@@ -224,7 +224,9 @@ export async function providerReply(
     requiresSignIn: Boolean(values.requiresSignIn),
     intent: values.intent ?? "unknown",
     provider,
-    hitl,
+    hitl:
+      hitl ||
+      (values.intent === "complaint" && values.ticket?.status === "pending"),
     confidence: values.confidence ?? null,
     mobility:
       values.mobility && values.journeyContext

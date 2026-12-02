@@ -301,16 +301,16 @@ export async function POST(request: NextRequest) {
           })
         );
 
-        if (interrupted) {
+        const waitingForReview =
+          interrupted ||
+          (values.intent === "complaint" &&
+            values.ticket?.status === "pending");
+        if (waitingForReview) {
+          outcome = "waiting";
           send("hitl", { ticket: values.ticket ?? null });
         }
 
         const reply = values.reply ?? agentTexts.fallback[locale];
-        if (
-          values.ticket?.status === "pending" &&
-          values.intent === "complaint"
-        )
-          outcome = "waiting";
 
         await recordAgentTrace({
           sessionId,
@@ -332,7 +332,7 @@ export async function POST(request: NextRequest) {
           promptTokens: usage.promptTokens,
           completionTokens: usage.completionTokens,
           llmCalls: usage.calls,
-          status: interrupted
+          status: waitingForReview
             ? "hitl"
             : values.requiresSignIn
               ? "signin"
