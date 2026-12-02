@@ -23,6 +23,7 @@ import {
 } from "./mobility-assistant";
 import { observe } from "./activity";
 import { getGraph } from "./graph";
+import { siteHelp } from "./site-guide";
 import type { Source, Ticket } from "./types";
 
 export type GeneralReply = {
@@ -35,6 +36,7 @@ export type GeneralReply = {
   provider?: ProviderId | "general";
   hitl?: boolean;
   confidence?: number | null;
+  link?: { href: string; label: string };
   mobility?: {
     context: JourneyContext;
     itinerary?: ConversationalJourney | null;
@@ -250,6 +252,7 @@ export async function generalReply(input: {
   sessionId: string;
   intentHint?: "complaint" | null;
   journeyContext?: JourneyContext;
+  currentPath?: string | null;
 }): Promise<GeneralReply> {
   const {
     message,
@@ -258,6 +261,7 @@ export async function generalReply(input: {
     sessionId,
     intentHint = null,
     journeyContext = readJourneyContext(null),
+    currentPath = null,
   } = input;
   const route = extractRoute(message);
   const provider = detectProvider(message);
@@ -272,6 +276,18 @@ export async function generalReply(input: {
       sessionId,
       intentHint
     );
+  }
+
+  const site = siteHelp(message, locale, currentPath);
+  if (site) {
+    return {
+      reply: site.reply,
+      sources: [site.source],
+      link: site.link,
+      intent: "site_help",
+      provider: "general",
+      confidence: 1,
+    };
   }
 
   const wantsOtherMode = /\b(?:train|oncf|casabus|alsa|l\d{3})\b/i.test(

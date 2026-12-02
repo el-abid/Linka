@@ -28,10 +28,19 @@ describe("chat et agents", () => {
     expect(result.sources[0]?.source ?? "").toContain("Guide utilisateur");
   });
 
-  it("explique comment suivre une réclamation", async () => {
+  it("oriente le suivi de réclamation vers le compte", async () => {
     const result = await chat("Comment suivre ma réclamation ?");
-    expect(result.reply.toLowerCase()).toContain("numéro");
-    expect(result.sources[0]?.source ?? "").toContain("Guide utilisateur");
+    expect(result.reply).toContain("numéro");
+    expect(result.sources[0]?.title).toContain("Guide du site");
+    const link = result.events.find(({ event }) => event === "link")?.data;
+    expect(link).toEqual({ href: "/fr/account", label: "Ouvrir Mon compte" });
+  });
+
+  it("renvoie un lien direct vers la page demandée", async () => {
+    const result = await chat("Où voir le plan du réseau ?");
+    const link = result.events.find(({ event }) => event === "link")?.data;
+    expect(link).toEqual({ href: "/fr/tram/network", label: "Ouvrir Réseau" });
+    expect(result.sources[0]?.title).toContain("Guide du site");
   });
 
   it("crée un ticket pour une réclamation détaillée", async () => {

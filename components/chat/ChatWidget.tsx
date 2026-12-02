@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import type { ChatQuickKey, Dict, Locale } from "@/content/dictionary";
 import { alsaText } from "@/content/alsa";
 import { mobilityText } from "@/content/mobility";
@@ -89,6 +90,7 @@ export function ChatWidget({
   general?: boolean;
 }) {
   const { id: provider } = useProviderScope(locale);
+  const pathname = usePathname();
   const isBus = provider === "bus";
   const isGeneral = general;
   const greeting = isGeneral
@@ -557,6 +559,20 @@ export function ChatWidget({
         return;
       }
 
+      if (event === "link") {
+        const href = typeof data.href === "string" ? data.href : "";
+        const label = typeof data.label === "string" ? data.label : "";
+        if (!href || !label) return;
+        if (botIdRef.current === null) ensureBot("");
+        const id = botIdRef.current;
+        setMessages((list) =>
+          list.map((message) =>
+            message.id === id ? { ...message, link: { href, label } } : message
+          )
+        );
+        return;
+      }
+
       if (event === "ticket") {
         const ticket = data.ticket as TicketInfo | null;
         if (!ticket) return;
@@ -611,6 +627,7 @@ export function ChatWidget({
                   ticketNumber: activeTicket?.number,
                   intentHint,
                   journeyContext: journeyRef.current,
+                  currentPath: pathname,
                 }
               : {
                   message: query,
@@ -618,6 +635,7 @@ export function ChatWidget({
                   sessionId: sessionRef.current || "anonymous-session",
                   intentHint,
                   journeyContext: journeyRef.current,
+                  currentPath: pathname,
                 }
           ),
         }

@@ -1508,6 +1508,25 @@ h1 {
   font-weight: 600;
 }
 
+.msg__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-block-start: 8px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: var(--indigo);
+  color: white;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.msg__link:hover,
+.msg__link:focus-visible {
+  background: #12386b;
+}
+
 .msg__ticket {
   display: flex;
   flex-direction: column;

@@ -1,6 +1,7 @@
 import type { Locale } from "@/content/dictionary";
 import type { ProviderId } from "@/content/providers";
 import { alsaCorpus } from "./corpus-alsa";
+import { siteGuideDoc } from "./site-guide";
 
 type Localized = Record<Locale, string>;
 
@@ -687,6 +688,7 @@ export const corpus: KnowledgeDoc[] = [
       en: "Complaint procedure 2026",
     },
   },
+  siteGuideDoc,
 ];
 
 export function normalize(value: string): string {
@@ -742,7 +744,7 @@ export function retrieve(
 }
 
 export function corpusFor(provider: ProviderId): KnowledgeDoc[] {
-  if (provider === "bus") return alsaCorpus;
+  if (provider === "bus") return [siteGuideDoc, ...alsaCorpus];
   if (provider === "tram") return corpus;
-  return [];
+  return [siteGuideDoc];
 }

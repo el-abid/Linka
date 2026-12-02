@@ -102,6 +102,12 @@ export function ChatMessage({
         message.text
       )}
 
+      {message.link ? (
+        <a className="msg__link" href={message.link.href}>
+          {message.link.label}
+        </a>
+      ) : null}
+
       {message.itinerary && (
         <ChatJourney
           locale={locale}

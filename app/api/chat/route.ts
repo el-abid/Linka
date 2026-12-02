@@ -25,6 +25,7 @@ import {
 import { assessPromptInjection } from "@/lib/security/prompt";
 import { Activity, observe } from "@/lib/agent/activity";
 import { mobilityAction } from "@/lib/agent/mobility-assistant";
+import { readCurrentPath, siteHelp } from "@/lib/agent/site-guide";
 import {
   readJourneyContext,
   type ConversationalJourney,
@@ -152,6 +153,9 @@ export async function POST(request: NextRequest) {
   const journeyContext = readJourneyContext(body?.journeyContext);
   const mobility =
     provider === "tram" ? mobilityAction(message, journeyContext) : undefined;
+  const site = mobility
+    ? null
+    : siteHelp(message, locale, readCurrentPath(body?.currentPath));
   const activity = new Activity("chat");
 
   let activeTicket: Ticket | null = null;
@@ -229,6 +233,34 @@ export async function POST(request: NextRequest) {
           provider,
           correlationId: activity.id,
         });
+
+        if (site) {
+          await recordAgentTrace({
+            sessionId,
+            channel: "chat",
+            provider,
+            query: message,
+            intent: "site_help",
+            confidence: 1,
+            route: "site_help",
+            reply: site.reply,
+            sources: [site.source],
+            durationMs: Date.now() - started,
+            status: "ok",
+            metadata: {
+              locale,
+              correlationId: activity.id,
+              pageId: site.pageId,
+              injectionRisk: injection.risk,
+              injectionSignals: injection.signals,
+            },
+          });
+          await sendReply(site.reply);
+          send("sources", { sources: [site.source] });
+          if (site.link) send("link", site.link);
+          send("done", { intent: "site_help" });
+          return;
+        }
 
         if (directReply && activeTicket) {
           const number = activeTicket.number;

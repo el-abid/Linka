@@ -15,6 +15,7 @@ async function general(
     cookie?: string;
     intentHint?: "complaint";
     journeyContext?: unknown;
+    currentPath?: string;
   } = {}
 ) {
   const result = await api("/api/chat/general", {
@@ -25,6 +26,7 @@ async function general(
       locale: "fr",
       intentHint: options.intentHint,
       journeyContext: options.journeyContext,
+      currentPath: options.currentPath,
       sessionId: `general-${Date.now()}-${Math.random().toString(36).slice(2)}`,
     },
   });
@@ -37,8 +39,9 @@ async function general(
   const sources =
     events.find((event) => event.event === "sources")?.data.sources ?? [];
   const ticket = events.find((event) => event.event === "ticket")?.data.ticket;
+  const link = events.find((event) => event.event === "link")?.data;
 
-  return { status: result.status, reply, sources, ticket, events };
+  return { status: result.status, reply, sources, ticket, link, events };
 }
 
 describe("agent général intermodal", () => {
@@ -118,6 +121,22 @@ describe("agent général intermodal", () => {
   it("répond à une question hors périmètre par l'aide générale", async () => {
     const result = await general("Quelle est la capitale du Maroc ?");
     expect(result.reply.toLowerCase()).toContain("assistant");
+  });
+
+  it("guide la navigation avec la page courante et un lien direct", async () => {
+    const here = await general("Que puis-je faire sur cette page ?", {
+      currentPath: "/fr/tram/network",
+    });
+    expect(here.link).toEqual({
+      href: "/fr/tram/network",
+      label: "Ouvrir Réseau",
+    });
+
+    const map = await general("Où voir le plan du réseau ?");
+    expect(map.link).toEqual({
+      href: "/fr/tram/network",
+      label: "Ouvrir Réseau",
+    });
   });
 
   it("crée une réclamation CasaMove depuis l'assistant général", async () => {

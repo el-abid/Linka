@@ -7,6 +7,7 @@ import { readJourneyContext } from "@/lib/mobility/conversation-types";
 import { LLM_MODEL, llmEnabled } from "@/lib/agent/llm";
 import { recordAgentTrace } from "@/lib/agent/traces";
 import { createUsageTotals, runWithUsage } from "@/lib/agent/telemetry";
+import { readCurrentPath } from "@/lib/agent/site-guide";
 import { getCurrentUser } from "@/lib/auth/session";
 import { MAX_MESSAGE_LENGTH, isValidSessionId } from "@/lib/security/input";
 import {
@@ -115,6 +116,7 @@ export async function POST(request: NextRequest) {
         sessionId,
         intentHint,
         journeyContext: readJourneyContext(body?.journeyContext),
+        currentPath: readCurrentPath(body?.currentPath),
       }).catch(() => {
         console.error("[chat:general] agent error", activity.id);
         return null;
@@ -188,6 +190,10 @@ export async function POST(request: NextRequest) {
 
         if (result.sources.length > 0) {
           send("sources", { sources: result.sources });
+        }
+
+        if (result.link) {
+          send("link", result.link);
         }
 
         if (result.route) {

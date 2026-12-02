@@ -86,7 +86,7 @@ describe("console admin", () => {
     expect(health.status).toBe(200);
     expect(health.json.db.ok).toBe(true);
     expect(health.json.llm.enabled).toBe(false);
-    expect(health.json.embeddings.vectors).toBe(51);
+    expect(health.json.embeddings.vectors).toBe(54);
   });
 
   it("assigne et désassigne un dossier avec journal", async () => {

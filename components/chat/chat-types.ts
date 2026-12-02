@@ -19,6 +19,7 @@ export type ChatMessageItem = {
   feedback?: { ticketNumber: string; score?: number };
   system?: boolean;
   itinerary?: ConversationalJourney;
+  link?: { href: string; label: string };
 };
 
 export type TicketMessageItem = {
