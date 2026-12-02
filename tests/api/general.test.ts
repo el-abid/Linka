@@ -1,9 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { api, parseSse, register, uniqueEmail } from "../helpers/http";
+import {
+  api,
+  chat,
+  login,
+  parseSse,
+  register,
+  uniqueEmail,
+} from "../helpers/http";
+import { ADMIN_EMAIL, ADMIN_PASSWORD } from "../helpers/env";
 
 async function general(
   message: string,
-  options: { cookie?: string; intentHint?: "complaint" } = {}
+  options: {
+    cookie?: string;
+    intentHint?: "complaint";
+    journeyContext?: unknown;
+  } = {}
 ) {
   const result = await api("/api/chat/general", {
     method: "POST",
@@ -12,6 +24,7 @@ async function general(
       message,
       locale: "fr",
       intentHint: options.intentHint,
+      journeyContext: options.journeyContext,
       sessionId: `general-${Date.now()}-${Math.random().toString(36).slice(2)}`,
     },
   });
@@ -41,11 +54,59 @@ describe("agent général intermodal", () => {
   });
 
   it("planifie Casa Voyageurs vers Rabat en train", async () => {
-    const result = await general(
-      "Comment aller de Casa Voyageurs à Rabat ?"
-    );
+    const result = await general("Comment aller de Casa Voyageurs à Rabat ?");
     expect(result.reply).toContain("Rabat Ville");
     expect(result.reply).toContain("ONCF");
+  });
+
+  it("route un trajet tram et busway vers le graphe connecté et relie les traces", async () => {
+    const first = await general("Comment aller de Casa Port à Sidi Maarouf ?");
+    const mobility = first.events.find(
+      ({ event }) => event === "mobility"
+    )?.data;
+    const id = first.events.find(({ event }) => event === "meta")?.data
+      .correlationId;
+    expect(mobility?.itinerary?.input).toMatchObject({
+      from: "t3-casa-port",
+      to: "bw1-sidi-maarouf",
+    });
+    const followUp = await general(
+      "Calcule un itinéraire avec moins de correspondances",
+      { journeyContext: mobility.context }
+    );
+    expect(
+      followUp.events.find(({ event }) => event === "mobility")?.data.itinerary
+        .input.preference
+    ).toBe("fewest-transfers");
+
+    const admin = await login(ADMIN_EMAIL, ADMIN_PASSWORD);
+    const report = await api("/api/dev/traces?limit=20", {
+      cookie: admin.cookie,
+    });
+    const trace = report.json.traces.find(
+      (item: { metadata: { correlationId?: string } }) =>
+        item.metadata.correlationId === id
+    );
+    expect(trace).toMatchObject({ query: "", reply: "", provider: "tram" });
+    const activity = await api(`/api/admin/activity?id=${id}`, {
+      cookie: admin.cookie,
+    });
+    expect(activity.json.detail.events).toContainEqual(
+      expect.objectContaining({ name: "plan_journey" })
+    );
+  });
+
+  it("préserve les choix Casabus même si le contexte du dernier trajet concernait le tram", async () => {
+    const result = await chat("Quelles lignes desservent Sidi Maarouf ?", {
+      provider: "bus",
+      journeyContext: {
+        from: "t3-casa-port",
+        to: "bw1-sidi-maarouf",
+        pending: "to",
+      },
+    });
+    expect(result.reply).toContain("L006");
+    expect(result.events.some(({ event }) => event === "mobility")).toBe(false);
   });
 
   it("passe la main à l'agent bus pour une question opérateur", async () => {

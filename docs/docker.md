@@ -43,7 +43,7 @@ Le seed est idempotent :
 - 24 dossiers VoC, 20 clôturés et 4 rejetés
 - CSAT 4 ou 5 sur les dossiers clôturés
 - trois comptes usagers
-- un compte admin
+- un compte admin de démonstration si `CASAMOVE_SEED_ADMIN_PASSWORD` est renseigné dans l’environnement local
 
 ## 4. Variables
 

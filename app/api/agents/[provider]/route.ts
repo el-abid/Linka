@@ -3,17 +3,13 @@ import type { NextRequest } from "next/server";
 import { isLocale, type Locale } from "@/content/dictionary";
 import { getProvider, isProviderId } from "@/content/providers";
 import { AGENT_CARDS, providerReply } from "@/lib/agent/general";
+import { Activity, observe } from "@/lib/agent/activity";
+import { readJourneyContext } from "@/lib/mobility/conversation-types";
 import { LLM_MODEL, llmEnabled } from "@/lib/agent/llm";
 import { recordAgentTrace } from "@/lib/agent/traces";
-import {
-  createUsageTotals,
-  runWithUsage,
-} from "@/lib/agent/telemetry";
+import { createUsageTotals, runWithUsage } from "@/lib/agent/telemetry";
 import { getCurrentUser } from "@/lib/auth/session";
-import {
-  MAX_MESSAGE_LENGTH,
-  isValidSessionId,
-} from "@/lib/security/input";
+import { MAX_MESSAGE_LENGTH, isValidSessionId } from "@/lib/security/input";
 import {
   bucketKey,
   checkRateLimits,
@@ -53,8 +49,7 @@ export async function POST(request: NextRequest, { params }: Context) {
   }
 
   const body = await request.json().catch(() => null);
-  const message =
-    typeof body?.message === "string" ? body.message.trim() : "";
+  const message = typeof body?.message === "string" ? body.message.trim() : "";
   if (!message) {
     return Response.json({ error: "message_required" }, { status: 400 });
   }
@@ -101,19 +96,41 @@ export async function POST(request: NextRequest, { params }: Context) {
 
   const started = Date.now();
   const usage = createUsageTotals();
-  const result = await runWithUsage(usage, () =>
-    providerReply(provider, message, locale, user?.id ?? null, sessionId)
-  );
+  const activity = new Activity("chat");
+  const result = await activity
+    .run(() =>
+      runWithUsage(usage, () =>
+        observe("step", "agent_http_request", () =>
+          providerReply(
+            provider,
+            message,
+            locale,
+            user?.id ?? null,
+            sessionId,
+            null,
+            readJourneyContext(body?.journeyContext)
+          )
+        )
+      )
+    )
+    .catch(() => null);
+  if (!result) {
+    await activity.finish("failed");
+    return Response.json(
+      { error: "agent_error" },
+      { status: 503, headers: { "X-Correlation-Id": activity.id } }
+    );
+  }
 
   await recordAgentTrace({
     sessionId,
     channel: "a2a",
     provider,
-    query: message,
+    query: result.mobility ? "" : message,
     intent: result.intent ?? "unknown",
     confidence: result.confidence ?? null,
     route: result.intent ?? "unknown",
-    reply: result.reply,
+    reply: result.mobility ? "" : result.reply,
     sources: result.sources,
     ticketNumber: result.ticket?.number ?? null,
     durationMs: Date.now() - started,
@@ -125,13 +142,20 @@ export async function POST(request: NextRequest, { params }: Context) {
     metadata: {
       locale,
       protocol: "a2a-subset",
+      correlationId: activity.id,
       injectionRisk: injection.risk,
       injectionSignals: injection.signals,
     },
   });
 
-  return Response.json({
-    provider,
-    ...result,
-  });
+  await activity.finish(
+    result.hitl || result.ticket?.status === "pending" ? "waiting" : "completed"
+  );
+  return Response.json(
+    {
+      provider,
+      ...result,
+    },
+    { headers: { "X-Correlation-Id": activity.id } }
+  );
 }

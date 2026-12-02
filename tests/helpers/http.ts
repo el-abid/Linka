@@ -83,6 +83,7 @@ export async function chat(
     provider?: string;
     intentHint?: string;
     ticketNumber?: string;
+    journeyContext?: unknown;
   } = {}
 ) {
   const sessionId =
@@ -99,6 +100,7 @@ export async function chat(
       sessionId,
       intentHint: options.intentHint,
       ticketNumber: options.ticketNumber,
+      journeyContext: options.journeyContext,
     },
   });
 

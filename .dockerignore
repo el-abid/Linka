@@ -1,6 +1,7 @@
 node_modules
 .next
 .pgdata
+.playwright-mcp
 .git
 .gitignore
 docs

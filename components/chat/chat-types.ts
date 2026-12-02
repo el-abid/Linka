@@ -1,4 +1,5 @@
 import type { ChatQuickKey } from "@/content/dictionary";
+import type { ConversationalJourney } from "@/lib/mobility/conversation-types";
 
 export type TicketInfo = {
   number: string;
@@ -17,6 +18,7 @@ export type ChatMessageItem = {
   alert?: { title: string; body: string; signalId?: number; severity?: string };
   feedback?: { ticketNumber: string; score?: number };
   system?: boolean;
+  itinerary?: ConversationalJourney;
 };
 
 export type TicketMessageItem = {

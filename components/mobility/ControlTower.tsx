@@ -358,6 +358,7 @@ export function ControlTower() {
       <header className="mob-tower-header">
         <div>
           <Link href="/admin">← Console agents</Link>
+          <Link href="/admin/activity">Centre d’activité des agents</Link>
           <h1>Mobility Control Tower</h1>
         </div>
         <div>

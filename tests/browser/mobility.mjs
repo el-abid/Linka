@@ -55,7 +55,7 @@ const request = async (context, path, data) => {
 };
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 const starter =
-  "/fr/journey?from=t3-casa-port&to=bw1-sidi-maarouf&preference=fastest";
+  "/fr/tram/journey?from=t3-casa-port&to=bw1-sidi-maarouf&preference=fastest";
 const closureTitle = "Exercice — fermeture T3";
 const reportName = "Observation d’essai " + Date.now();
 
@@ -110,11 +110,11 @@ try {
     }),
     request(staff, "/api/auth/login", {
       email: "admin@casamove.ma",
-      password: "CasaMove2026!",
+      password: process.env.CASAMOVE_E2E_ADMIN_PASSWORD,
     }),
   ]);
   await Promise.all([
-    rider.goto(base + "/fr"),
+    rider.goto(base + "/fr/tram"),
     tower.goto(base + "/admin/mobility"),
   ]);
   await rider.getByText("Aucune perturbation simulée active.").waitFor();
@@ -163,7 +163,7 @@ try {
   await picture(rider, "03-compagnon");
   const unrelated = await passenger.newPage();
   await unrelated.goto(
-    base + "/fr/journey?from=t1-casa-voyageurs&to=t1-nations-unies"
+    base + "/fr/tram/journey?from=t1-casa-voyageurs&to=t1-nations-unies"
   );
   await unrelated
     .locator(".mob-route-result")
@@ -239,7 +239,7 @@ try {
   await rider.getByRole("button", { name: "Terminer", exact: true }).click();
   console.log("No-alternative state and restoration passed");
 
-  await rider.goto(base + "/fr/reports");
+  await rider.goto(base + "/fr/tram/reports");
   await rider.locator(".mob-form select").first().selectOption("T3");
   await rider
     .getByLabel("Station", { exact: true })
@@ -302,7 +302,7 @@ try {
     "Report, moderation, notifications, demo wallet and initial route restoration passed"
   );
 
-  await rider.goto(base + "/fr/network");
+  await rider.goto(base + "/fr/tram/network");
   await rider.locator(".mob-map [data-station]").first().waitFor();
   assert.equal(await rider.locator(".mob-map [data-station]").count(), 151);
   await picture(rider, "11-reseau-schematique");
@@ -328,7 +328,7 @@ try {
       " tiles loaded"
   );
 
-  await phone.goto(base + "/ar");
+  await phone.goto(base + "/ar/tram");
   await phone.getByRole("heading", { level: 1 }).waitFor();
   assert.equal(await phone.locator("html").getAttribute("dir"), "rtl");
   assert.ok(
@@ -349,7 +349,7 @@ try {
     )
   );
 
-  await rider.goto(base + "/en");
+  await rider.goto(base + "/en/tram");
   await rider.getByText("No active simulated disruptions.").waitFor();
   await picture(rider, "14-accueil-en");
   const manifest = await request(passenger, "/manifest.webmanifest");
@@ -366,8 +366,8 @@ try {
     );
   });
   assert.ok(
-    cache.includes("/fr/network") &&
-      cache.includes("/en/journey") &&
+    cache.includes("/fr/tram/network") &&
+      cache.includes("/en/tram/journey") &&
       cache.includes("/api/mobility/network")
   );
   assert.ok(
@@ -378,7 +378,7 @@ try {
     )
   );
   await passenger.setOffline(true);
-  await rider.goto(base + "/en/network");
+  await rider.goto(base + "/en/tram/network");
   await rider.locator(".mob-map [data-station]").first().waitFor();
   await rider.getByText("Offline", { exact: true }).waitFor();
   await rider.goto(base + starter.replace("/fr/", "/en/"));

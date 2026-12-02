@@ -2,17 +2,13 @@ import type { NextRequest } from "next/server";
 
 import { isLocale, type Locale } from "@/content/dictionary";
 import { generalReply } from "@/lib/agent/general";
+import { Activity, observe } from "@/lib/agent/activity";
+import { readJourneyContext } from "@/lib/mobility/conversation-types";
 import { LLM_MODEL, llmEnabled } from "@/lib/agent/llm";
 import { recordAgentTrace } from "@/lib/agent/traces";
-import {
-  createUsageTotals,
-  runWithUsage,
-} from "@/lib/agent/telemetry";
+import { createUsageTotals, runWithUsage } from "@/lib/agent/telemetry";
 import { getCurrentUser } from "@/lib/auth/session";
-import {
-  MAX_MESSAGE_LENGTH,
-  isValidSessionId,
-} from "@/lib/security/input";
+import { MAX_MESSAGE_LENGTH, isValidSessionId } from "@/lib/security/input";
 import {
   bucketKey,
   checkRateLimits,
@@ -51,8 +47,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
-  const message =
-    typeof body?.message === "string" ? body.message.trim() : "";
+  const message = typeof body?.message === "string" ? body.message.trim() : "";
   const rawSession = body?.sessionId;
   if (
     rawSession !== undefined &&
@@ -109,38 +104,49 @@ export async function POST(request: NextRequest) {
   if (limited) return rateLimitResponse(limited);
 
   const started = Date.now();
+  const activity = new Activity("chat");
   const usage = createUsageTotals();
-  const result = await runWithUsage(usage, () =>
-    generalReply({
-      message,
-      locale,
-      userId: user?.id ?? null,
-      sessionId,
-      intentHint,
-    }).catch((error) => {
-      console.error("[chat:general] agent error", error);
-      return null;
-    })
+  const result = await activity.run(() =>
+    runWithUsage(usage, () =>
+      generalReply({
+        message,
+        locale,
+        userId: user?.id ?? null,
+        sessionId,
+        intentHint,
+        journeyContext: readJourneyContext(body?.journeyContext),
+      }).catch(() => {
+        console.error("[chat:general] agent error", activity.id);
+        return null;
+      })
+    )
   );
 
   await recordAgentTrace({
     sessionId,
     channel: "general",
     provider: result?.provider ?? "general",
-    query: message,
+    query: result?.mobility ? "" : message,
     intent: result?.intent ?? "error",
     confidence: result?.confidence ?? null,
     route: result?.route ? "intermodal" : (result?.intent ?? "error"),
-    reply: result?.reply ?? "",
+    reply: result?.mobility ? "" : (result?.reply ?? ""),
     sources: result?.sources ?? [],
     ticketNumber: result?.ticket?.number ?? null,
     durationMs: Date.now() - started,
     promptTokens: usage.promptTokens,
     completionTokens: usage.completionTokens,
     llmCalls: usage.calls,
-    status: result ? (result.requiresSignIn ? "signin" : result.hitl ? "hitl" : "ok") : "error",
+    status: result
+      ? result.requiresSignIn
+        ? "signin"
+        : result.hitl
+          ? "hitl"
+          : "ok"
+      : "error",
     model: llmEnabled() ? LLM_MODEL : null,
     metadata: {
+      correlationId: activity.id,
       locale,
       intentHint,
       injectionRisk: injection.risk,
@@ -159,17 +165,26 @@ export async function POST(request: NextRequest) {
       };
 
       try {
-        send("meta", { sessionId, locale, provider: "general" });
+        send("meta", {
+          sessionId,
+          locale,
+          provider: "general",
+          correlationId: activity.id,
+        });
 
         if (!result) {
           send("error", { message: "agent_error" });
           return;
         }
 
-        for (const chunk of chunkText(result.reply)) {
-          send("token", { text: chunk });
-          await sleep(18);
-        }
+        await activity.run(() =>
+          observe("step", "stream_response", async () => {
+            for (const chunk of chunkText(result.reply)) {
+              send("token", { text: chunk });
+              await sleep(18);
+            }
+          })
+        );
 
         if (result.sources.length > 0) {
           send("sources", { sources: result.sources });
@@ -178,6 +193,7 @@ export async function POST(request: NextRequest) {
         if (result.route) {
           send("route", { route: result.route });
         }
+        if (result.mobility) send("mobility", result.mobility);
 
         if (result.requiresSignIn) {
           send("signin", {
@@ -191,6 +207,13 @@ export async function POST(request: NextRequest) {
 
         send("done", { intent: "general" });
       } finally {
+        await activity.finish(
+          result
+            ? result.hitl || result.ticket?.status === "pending"
+              ? "waiting"
+              : "completed"
+            : "failed"
+        );
         try {
           controller.close();
         } catch {
@@ -205,6 +228,7 @@ export async function POST(request: NextRequest) {
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-cache, no-transform",
       Connection: "keep-alive",
+      "X-Correlation-Id": activity.id,
     },
   });
 }

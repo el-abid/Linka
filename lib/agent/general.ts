@@ -3,7 +3,17 @@ import { isGraphInterrupt } from "@langchain/langgraph";
 
 import type { Locale } from "@/content/dictionary";
 import type { ProviderId } from "@/content/providers";
-import { planIntermodal, type IntermodalItinerary } from "@/lib/mobility/intermodal";
+import {
+  planIntermodal,
+  type IntermodalItinerary,
+} from "@/lib/mobility/intermodal";
+import {
+  readJourneyContext,
+  type ConversationalJourney,
+  type JourneyContext,
+} from "@/lib/mobility/conversation-types";
+import { isCanonicalStation, mobilityAction } from "./mobility-assistant";
+import { observe } from "./activity";
 import { getGraph } from "./graph";
 import type { Source, Ticket } from "./types";
 
@@ -17,12 +27,28 @@ export type GeneralReply = {
   provider?: ProviderId | "general";
   hitl?: boolean;
   confidence?: number | null;
+  mobility?: {
+    context: JourneyContext;
+    itinerary?: ConversationalJourney | null;
+  };
 };
 
 const SOURCE: Record<Locale, Source> = {
-  fr: { id: "intermodal", title: "Graphe intermodal", source: "CasaMove · Casabus / ALSA · ONCF (tracé simplifié)" },
-  ar: { id: "intermodal", title: "شبكة متعددة الوسائط", source: "كازاموف · كازابوس / ألسا · ONCF (مخطط مبسّط)" },
-  en: { id: "intermodal", title: "Intermodal graph", source: "CasaMove · Casabus / ALSA · ONCF (simplified graph)" },
+  fr: {
+    id: "intermodal",
+    title: "Graphe intermodal",
+    source: "CasaMove · Casabus / ALSA · ONCF (tracé simplifié)",
+  },
+  ar: {
+    id: "intermodal",
+    title: "شبكة متعددة الوسائط",
+    source: "كازاموف · كازابوس / ألسا · ONCF (مخطط مبسّط)",
+  },
+  en: {
+    id: "intermodal",
+    title: "Intermodal graph",
+    source: "CasaMove · Casabus / ALSA · ONCF (simplified graph)",
+  },
 };
 
 const MODE: Record<Locale, Record<string, string>> = {
@@ -31,7 +57,10 @@ const MODE: Record<Locale, Record<string, string>> = {
   en: { tram: "Tram", bus: "Bus", train: "Train", walk: "Transfer" },
 };
 
-function formatItinerary(itinerary: IntermodalItinerary, locale: Locale): string {
+function formatItinerary(
+  itinerary: IntermodalItinerary,
+  locale: Locale
+): string {
   const title =
     locale === "ar"
       ? `المسار ${itinerary.from} ← ${itinerary.to}`
@@ -58,17 +87,21 @@ function formatItinerary(itinerary: IntermodalItinerary, locale: Locale): string
   return [title, ...legs, total].join("\n");
 }
 
-export function extractRoute(message: string): { from: string; to: string } | null {
+export function extractRoute(
+  message: string
+): { from: string; to: string } | null {
   const text = message.toLowerCase().trim();
 
   const patterns: { regex: RegExp; from: number; to: number }[] = [
     {
-      regex: /comment\s+(?:aller|rejoindre|me rendre)\s+(?:à|a|au|aux)?\s*(.+?)\s+(?:depuis|de|en partant de)\s+(.+?)(?:[?.!]|$)/i,
+      regex:
+        /comment\s+(?:aller|rejoindre|me rendre)\s+(?:à|a|au|aux)?\s*(.+?)\s+(?:depuis|de|en partant de)\s+(.+?)(?:[?.!]|$)/i,
       from: 2,
       to: 1,
     },
     {
-      regex: /(?:de|depuis)\s+(.+?)\s+(?:à|a|vers|jusqu'à|jusqu'a)\s+(.+?)(?:[?.!]|$)/i,
+      regex:
+        /(?:de|depuis)\s+(.+?)\s+(?:à|a|vers|jusqu'à|jusqu'a)\s+(.+?)(?:[?.!]|$)/i,
       from: 1,
       to: 2,
     },
@@ -78,7 +111,8 @@ export function extractRoute(message: string): { from: string; to: string } | nu
       to: 2,
     },
     {
-      regex: /(?:how do i get|how to get)\s+(?:to\s+)?(.+?)\s+from\s+(.+?)(?:[?.!]|$)/i,
+      regex:
+        /(?:how do i get|how to get)\s+(?:to\s+)?(.+?)\s+from\s+(.+?)(?:[?.!]|$)/i,
       from: 2,
       to: 1,
     },
@@ -109,8 +143,10 @@ function detectProvider(message: string): ProviderId | null {
   const text = message.toLowerCase();
   if (/(tram|tramway|casamove|\bt[1-4]\b|bw[12])/.test(text)) return "tram";
   if (/(bus|casabus|alsa|aerobus|\bl\d{3}\b)/.test(text)) return "bus";
-  if (/(train|oncf|gare|rabat|mohammedia|casa voyageurs)/.test(text)) return "train";
-  if (/(avion|vol\b|aéroport|aeroport|royal air maroc|\bram\b|onda)/.test(text)) return "air";
+  if (/(train|oncf|gare|rabat|mohammedia|casa voyageurs)/.test(text))
+    return "train";
+  if (/(avion|vol\b|aéroport|aeroport|royal air maroc|\bram\b|onda)/.test(text))
+    return "air";
   if (/(port\b|maritime|ferry|bateau|marsa)/.test(text)) return "port";
   if (/(sidi maarouf|hay hassani|moulay youssef)/.test(text)) return "bus";
   return null;
@@ -121,7 +157,7 @@ function help(locale: Locale): string {
     return "أنا المساعد العام للتنقل. أستطيع حساب مسار بين الطرامواي والحافلة والقطار، أو فتح شكاية كازاموف. جرّب: «كيف أذهب من ميناء الدار البيضاء إلى مطار محمد الخامس؟» أو «أريد تقديم شكاية».";
   }
   if (locale === "en") {
-    return "I am the general mobility assistant. I can plan a route across tram, bus and train, or open a CasaMove complaint. Try: \"How do I get from Casa Port to Mohammed V airport?\" or \"I want to file a complaint\".";
+    return 'I am the general mobility assistant. I can plan a route across tram, bus and train, or open a CasaMove complaint. Try: "How do I get from Casa Port to Mohammed V airport?" or "I want to file a complaint".';
   }
   return "Je suis l’assistant général de mobilité. Je peux calculer un trajet entre tram, bus et train, ou ouvrir une réclamation CasaMove. Essayez : « Comment aller de Casa Port à l’aéroport Mohammed V ? » ou « Je veux déposer une réclamation ».";
 }
@@ -139,7 +175,8 @@ export async function providerReply(
   locale: Locale,
   userId: number | null,
   sessionId: string,
-  intentHint: "complaint" | null = null
+  intentHint: "complaint" | null = null,
+  journeyContext = readJourneyContext(null)
 ): Promise<GeneralReply> {
   const threadId = `${sessionId}:general:${randomUUID()}`;
   const config = { configurable: { thread_id: threadId } };
@@ -152,6 +189,9 @@ export async function providerReply(
     requiresSignIn?: boolean;
     intent?: string;
     confidence?: number;
+    mobility?: string | null;
+    journeyContext?: JourneyContext;
+    itinerary?: ConversationalJourney | null;
   };
   let hitl = false;
 
@@ -164,6 +204,7 @@ export async function providerReply(
         sessionId: threadId,
         userId,
         intentHint,
+        journeyContext,
       },
       config
     )) as typeof values;
@@ -185,6 +226,10 @@ export async function providerReply(
     provider,
     hitl,
     confidence: values.confidence ?? null,
+    mobility:
+      values.mobility && values.journeyContext
+        ? { context: values.journeyContext, itinerary: values.itinerary }
+        : undefined,
   };
 }
 
@@ -194,12 +239,66 @@ export async function generalReply(input: {
   userId: number | null;
   sessionId: string;
   intentHint?: "complaint" | null;
+  journeyContext?: JourneyContext;
 }): Promise<GeneralReply> {
-  const { message, locale, userId, sessionId, intentHint = null } = input;
+  const {
+    message,
+    locale,
+    userId,
+    sessionId,
+    intentHint = null,
+    journeyContext = readJourneyContext(null),
+  } = input;
   const route = extractRoute(message);
+  const provider = detectProvider(message);
+  const mobility = mobilityAction(message, journeyContext);
+
+  if (intentHint === "complaint") {
+    return providerReply(
+      provider === "bus" ? "bus" : "tram",
+      message,
+      locale,
+      userId,
+      sessionId,
+      intentHint
+    );
+  }
+
+  const wantsOtherMode = /\b(?:train|oncf|casabus|alsa|l\d{3})\b/i.test(
+    message
+  );
+  const canonicalPair =
+    route && isCanonicalStation(route.from) && isCanonicalStation(route.to);
+  if (
+    mobility === "denied" ||
+    (!wantsOtherMode &&
+      ((mobility === "plan" && (canonicalPair || !route)) ||
+        (mobility === "incidents" &&
+          (!provider || provider === "tram" || journeyContext.incidentId))))
+  ) {
+    return providerReply(
+      "tram",
+      message,
+      locale,
+      userId,
+      sessionId,
+      null,
+      journeyContext
+    );
+  }
 
   if (route) {
-    const itinerary = planIntermodal(route.from, route.to);
+    const itinerary = await observe(
+      "tool",
+      "plan_intermodal",
+      () => planIntermodal(route.from, route.to),
+      {
+        summarise: (value) => ({
+          count: value?.legs.length ?? 0,
+          outcome: value ? "ok" : "no-route",
+        }),
+      }
+    );
     if (itinerary) {
       return {
         reply: formatItinerary(itinerary, locale),
@@ -225,19 +324,6 @@ export async function generalReply(input: {
     };
   }
 
-  const provider = detectProvider(message);
-
-  if (intentHint === "complaint") {
-    return providerReply(
-      provider === "bus" ? "bus" : "tram",
-      message,
-      locale,
-      userId,
-      sessionId,
-      "complaint"
-    );
-  }
-
   if (provider) {
     return providerReply(provider, message, locale, userId, sessionId);
   }
@@ -259,10 +345,34 @@ export const AGENT_CARDS: Record<
   ProviderId,
   { name: string; operator: string; capabilities: string[] }
 > = {
-  tram: { name: "CasaMove", operator: "Tramway de Casablanca", capabilities: ["information", "complaint", "support"] },
-  bus: { name: "Casabus", operator: "ALSA Al Baida", capabilities: ["information", "complaint", "support"] },
-  train: { name: "ONCF", operator: "Office National des Chemins de Fer", capabilities: ["information"] },
-  air: { name: "Aéroports du Maroc", operator: "ONDA · Royal Air Maroc", capabilities: ["information"] },
-  port: { name: "Ports du Maroc", operator: "ANP · Marsa Maroc", capabilities: ["information"] },
-  private: { name: "Transports privés", operator: "Taxis · VTC · Chauffeurs", capabilities: [] },
+  tram: {
+    name: "CasaMove",
+    operator: "Tramway de Casablanca",
+    capabilities: ["information", "complaint", "support"],
+  },
+  bus: {
+    name: "Casabus",
+    operator: "ALSA Al Baida",
+    capabilities: ["information", "complaint", "support"],
+  },
+  train: {
+    name: "ONCF",
+    operator: "Office National des Chemins de Fer",
+    capabilities: ["information"],
+  },
+  air: {
+    name: "Aéroports du Maroc",
+    operator: "ONDA · Royal Air Maroc",
+    capabilities: ["information"],
+  },
+  port: {
+    name: "Ports du Maroc",
+    operator: "ANP · Marsa Maroc",
+    capabilities: ["information"],
+  },
+  private: {
+    name: "Transports privés",
+    operator: "Taxis · VTC · Chauffeurs",
+    capabilities: [],
+  },
 };

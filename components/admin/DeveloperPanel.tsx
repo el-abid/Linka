@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 
 import type { AgentTrace, TraceSummary } from "@/lib/agent/traces";
 import { formatDate } from "./admin-format";
@@ -140,9 +141,19 @@ function RoleMap() {
 function TraceDetail({ trace }: { trace: AgentTrace }) {
   const injectionRisk = trace.metadata?.injectionRisk;
   const injectionSignals = trace.metadata?.injectionSignals;
+  const correlationId = trace.metadata?.correlationId;
 
   return (
     <div className="dev-trace__detail">
+      {typeof correlationId === "string" && (
+        <p>
+          <Link
+            href={`/admin/activity?${new URLSearchParams({ id: correlationId })}`}
+          >
+            Ouvrir la chronologie d’exécution
+          </Link>
+        </p>
+      )}
       {injectionRisk === "high" ? (
         <p className="dev-warning">
           Tentative de prompt injection détectée
@@ -392,7 +403,9 @@ export function DeveloperPanel() {
                     <span className={`dev-intent dev-intent--${trace.intent}`}>
                       {INTENT_TRACE_LABELS[trace.intent] ?? trace.intent}
                     </span>
-                    <b title={trace.query}>{trace.query}</b>
+                    <b title={trace.query}>
+                      {trace.query || "Contenu non conservé"}
+                    </b>
                     <span>{percent(trace.confidence)}</span>
                     <span className="dev-route">{trace.route}</span>
                     <span className="dev-mono">

@@ -1,12 +1,27 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import type { ChatQuickKey, Dict, Locale } from "@/content/dictionary";
 import { alsaText } from "@/content/alsa";
 import { mobilityText } from "@/content/mobility";
 import { useProviderScope } from "@/components/providers/ProviderContext";
+import { connectedText } from "@/content/connected-mobility";
 import { ChatLauncher } from "./ChatLauncher";
 import { ChatMessage } from "./ChatMessage";
+import {
+  journeyUrl,
+  readJourneyContext,
+  type AssistanceNotice,
+  type ConversationalJourney,
+} from "@/lib/mobility/conversation-types";
+import {
+  activeJourneyKey,
+  mobilityRequest,
+  sessionValue,
+} from "@/components/mobility/client";
+import { stationName } from "@/components/mobility/NetworkMap";
+import type { PlanInput } from "@/lib/mobility/routing";
 import type {
   ChatMessageItem as Message,
   InfoQuickKey,
@@ -16,6 +31,23 @@ import type {
 } from "./chat-types";
 
 const quickKeys: ChatQuickKey[] = ["itinerary", "fares", "complaint"];
+
+function activeAssistance() {
+  const current = sessionValue<{
+    journey: { stations: string[] };
+    input: PlanInput;
+    current: string;
+  }>(activeJourneyKey);
+  if (!Array.isArray(current?.journey?.stations) || !current.input) return null;
+  const start = current.journey.stations.indexOf(current.current);
+  return start < 0
+    ? null
+    : {
+        remaining: current.journey.stations.slice(start),
+        preference: current.input.preference,
+        avoidLines: current.input.avoidLines,
+      };
+}
 
 const quickQueries: Record<Locale, Record<InfoQuickKey, string>> = {
   fr: {
@@ -83,7 +115,11 @@ export function ChatWidget({
           locale === "ar" ? "المسار" : locale === "en" ? "Route" : "Itinéraire",
         fares: locale === "ar" ? "الرباط" : "Rabat",
         complaint:
-          locale === "ar" ? "شكاية" : locale === "en" ? "Complaint" : "Réclamation",
+          locale === "ar"
+            ? "شكاية"
+            : locale === "en"
+              ? "Complaint"
+              : "Réclamation",
       }
     : isBus
       ? {
@@ -113,6 +149,62 @@ export function ChatWidget({
       : quickQueries;
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
+  const journeyRef = useRef(readJourneyContext(null));
+  const [notices, setNotices] = useState<AssistanceNotice[]>([]);
+  const seenNotices = useRef<string[]>([]);
+  const dismissedNotices = useRef(new Set<string>());
+  const [noticeError, setNoticeError] = useState(false);
+  const t = (key: Parameters<typeof connectedText>[1]) =>
+    connectedText(locale, key);
+
+  useEffect(() => {
+    if (!open || isBus) return;
+    let cancelled = false;
+    let next: ReturnType<typeof setTimeout>;
+    async function check() {
+      try {
+        const { notices: items } = await mobilityRequest<{
+          notices: AssistanceNotice[];
+        }>("assistance", "POST", {
+          active: activeAssistance(),
+          seen: seenNotices.current,
+        });
+        if (cancelled) return;
+        seenNotices.current = [
+          ...new Set([...items.map(({ id }) => id), ...seenNotices.current]),
+        ].slice(0, 30);
+        const visible = items.filter(
+          ({ id }) => !dismissedNotices.current.has(id)
+        );
+        setNotices((old) =>
+          JSON.stringify(old) === JSON.stringify(visible) ? old : visible
+        );
+      } catch {
+        if (!cancelled) setNotices((old) => (old.length ? [] : old));
+      } finally {
+        if (!cancelled) next = setTimeout(check, 7_000);
+      }
+    }
+    void check();
+    return () => {
+      cancelled = true;
+      clearTimeout(next);
+    };
+  }, [open, isBus]);
+
+  async function acknowledge(id: string) {
+    setNoticeError(false);
+    try {
+      await mobilityRequest("assistance", "PATCH", {
+        id,
+        active: activeAssistance(),
+      });
+      dismissedNotices.current.add(id);
+      setNotices((list) => list.filter((item) => item.id !== id));
+    } catch {
+      setNoticeError(true);
+    }
+  }
   const [input, setInput] = useState("");
   const [signInUrl, setSignInUrl] = useState<string>();
   const [typing, setTyping] = useState(false);
@@ -156,7 +248,7 @@ export function ChatWidget({
   useEffect(() => {
     const node = bodyRef.current;
     if (node) node.scrollTop = node.scrollHeight;
-  }, [messages, typing, open]);
+  }, [messages, notices, typing, open]);
 
   useEffect(() => {
     let active = true;
@@ -419,6 +511,20 @@ export function ChatWidget({
     }
 
     function handleEvent(event: string, data: Record<string, unknown>) {
+      if (event === "mobility") {
+        journeyRef.current = readJourneyContext(data.context);
+        const itinerary = data.itinerary as ConversationalJourney | undefined;
+        if (itinerary) {
+          if (botIdRef.current === null) ensureBot("");
+          const id = botIdRef.current;
+          setMessages((list) =>
+            list.map((message) =>
+              message.id === id ? { ...message, itinerary } : message
+            )
+          );
+        }
+        return;
+      }
       if (event === "token") {
         ensureBot(String(data.text ?? ""));
         return;
@@ -504,12 +610,14 @@ export function ChatWidget({
                   sessionId: sessionRef.current || "anonymous-session",
                   ticketNumber: activeTicket?.number,
                   intentHint,
+                  journeyContext: journeyRef.current,
                 }
               : {
                   message: query,
                   locale,
                   sessionId: sessionRef.current || "anonymous-session",
                   intentHint,
+                  journeyContext: journeyRef.current,
                 }
           ),
         }
@@ -641,8 +749,74 @@ export function ChatWidget({
             locale={locale}
             onSubmitCsat={submitCsat}
             onDismissAlert={dismissAlert}
+            onSelectJourney={({ input, networkVersion }, index) => {
+              const current = journeyRef.current;
+              if (
+                current.from === input.from &&
+                current.to === input.to &&
+                current.preference === input.preference &&
+                networkVersion === current.networkVersion
+              )
+                journeyRef.current = { ...current, selected: index };
+            }}
           />
         ))}
+
+        {notices.map((notice) => (
+          <article
+            className="msg msg--bot msg--alert chat-mobility__notice"
+            key={notice.id}
+          >
+            <span className="msg__alertLabel">
+              {t("notice")} · {t("simulation")}
+            </span>
+            <b className="msg__alertTitle">
+              {notice.line} · {notice.title}
+            </b>
+            <p className="msg__alertBody">
+              {notice.resolved && <>{t("resolvedNotice")} · </>}
+              {t(
+                notice.kind === "active"
+                  ? "affectedActive"
+                  : notice.kind === "saved"
+                    ? "affectedSaved"
+                    : "affectedFavourite"
+              )}
+              {" · "}
+              {notice.kind === "active" && notice.route
+                ? `${stationName(notice.route.from, locale)} → ${stationName(notice.route.to, locale)}`
+                : notice.kind === "favourite"
+                  ? stationName(notice.reference, locale)
+                  : notice.reference}
+            </p>
+            <div className="chat-mobility__actions">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  const reference =
+                    locale === "ar"
+                      ? "اضطراب"
+                      : locale === "en"
+                        ? "Disruption"
+                        : "Incident";
+                  void send(`${reference} #${notice.incidentId}`);
+                }}
+              >
+                {t("inspect")}
+              </button>
+              {notice.route && (
+                <Link href={journeyUrl(locale, notice.route)}>
+                  {t("reroute")}
+                </Link>
+              )}
+              <button type="button" onClick={() => void acknowledge(notice.id)}>
+                {t("acknowledge")}
+              </button>
+            </div>
+          </article>
+        ))}
+        {noticeError && <p role="status">{t("unavailable")}</p>}
 
         {typing ? (
           <div className="msg msg--bot typing" aria-label={dict.chat.status}>

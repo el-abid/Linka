@@ -16,6 +16,8 @@ import {
   textField,
 } from "@/lib/mobility/inputs";
 import { reportStatuses } from "@/lib/mobility/categories";
+import { Activity, activityNote, observe } from "@/lib/agent/activity";
+import { passengerAssistance } from "@/lib/mobility/assistance";
 import {
   completeJourney,
   createReport,
@@ -23,6 +25,7 @@ import {
   moderateReport,
   networkStatus,
   passengerSpace,
+  recordAssistanceRead,
   readNotices,
   towerOverview,
   writeFavourite,
@@ -128,6 +131,34 @@ async function mutate(request: Request, { params }: Context) {
   }
   const user = await getCurrentUser();
   if (!user) return error("sign-in", 401);
+  if (endpoint === "assistance" && (method === "POST" || method === "PATCH")) {
+    const result = await passengerAssistance(user.id, body.active);
+    if (method === "PATCH") {
+      const notice = result.notices.find((item) => item.id === body.id);
+      if (!notice) return error("not-found", 404);
+      await recordAssistanceRead(user.id, notice.id);
+      return json({ id: notice.id });
+    }
+    const seen = new Set(
+      Array.isArray(body.seen) ? body.seen.slice(0, 30) : []
+    );
+    const fresh = result.notices.filter(({ id }) => !seen.has(id));
+    if (!fresh.length) return json(result);
+    const activity = new Activity("assistance");
+    await activity.run(() =>
+      observe("step", "deliver_passenger_alerts", () => {
+        for (const notice of fresh) {
+          activityNote(
+            "notice",
+            notice.resolved ? "incident_resolved" : "journey_disruption",
+            { incidentIds: [notice.incidentId], networkVersion: result.version }
+          );
+        }
+      })
+    );
+    await activity.finish("completed");
+    return json({ ...result, correlationId: activity.id });
+  }
   const admin = isAdmin(user);
   if (endpoint === "disruptions" && method === "POST") {
     if (!admin) return error("forbidden", 403);
@@ -195,9 +226,24 @@ async function mutate(request: Request, { params }: Context) {
   if (method === "POST" && endpoint === "routes/saved") {
     const plan = parsePlan(body);
     const name = textField(body.name, 60);
-    if (!plan || !name || planJourney(plan, [], 1).status !== "ok")
+    const alternative = body.alternative ?? 0;
+    if (
+      !plan ||
+      !name ||
+      typeof alternative !== "number" ||
+      !Number.isInteger(alternative) ||
+      alternative < 0 ||
+      alternative > 2 ||
+      planJourney(plan, [], 1).status !== "ok"
+    )
       return error("invalid-input", 400);
-    const id = await writeSaved(user.id, plan, name, body.notify !== false);
+    const id = await writeSaved(
+      user.id,
+      plan,
+      name,
+      body.notify !== false,
+      alternative
+    );
     return id ? json({ id }, 201) : error("limit", 409);
   }
   if (method === "POST" && endpoint === "favourites") {

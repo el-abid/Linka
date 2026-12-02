@@ -29,6 +29,24 @@ export function AdminShell({
         <nav className="adm-rail__nav" aria-label="Navigation console">
           <Link
             className="adm-rail__item"
+            href="/admin/activity"
+            title="Centre d’activité des agents"
+            aria-label="Centre d’activité des agents"
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              aria-hidden="true"
+            >
+              <path d="M3 12h4l3-7 4 14 3-7h4" />
+            </svg>
+          </Link>
+          <Link
+            className="adm-rail__item"
             href="/admin/mobility"
             title="Mobility Control Tower"
             aria-label="Mobility Control Tower"

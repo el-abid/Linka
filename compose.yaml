@@ -32,6 +32,8 @@ services:
       NVIDIA_EMBED_MODEL: ${NVIDIA_EMBED_MODEL:-nvidia/nemotron-3.5-embed-1b}
       LLM_ENABLED: ${LLM_ENABLED:-true}
       EMBEDDINGS_ENABLED: ${EMBEDDINGS_ENABLED:-true}
+      MONITOR_INPUT_PRICE_PER_1M: ${MONITOR_INPUT_PRICE_PER_1M:-0.2}
+      MONITOR_OUTPUT_PRICE_PER_1M: ${MONITOR_OUTPUT_PRICE_PER_1M:-0.6}
       RENEWAL_AUTO: ${RENEWAL_AUTO:-true}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
     ports:
@@ -61,6 +63,7 @@ services:
       target: tools
     environment:
       CASAMOVE_DATABASE_URL: postgresql://${CASAMOVE_DB_USER:-casamove}:${CASAMOVE_DB_PASSWORD:-casamove}@db:5432/${CASAMOVE_DB_NAME:-casamove}
+      CASAMOVE_SEED_ADMIN_PASSWORD: ${CASAMOVE_SEED_ADMIN_PASSWORD:-}
     depends_on:
       db:
         condition: service_healthy
@@ -68,9 +71,12 @@ services:
       - sh
       - -c
       - |
+        set -eu
         node scripts/seed-tickets.ts
         node scripts/seed-subscriptions.mjs
-        node scripts/create-admin.mjs admin@casamove.ma CasaMove2026! "Admin CasaMove" 0600000000
+        if [ -n "$$CASAMOVE_SEED_ADMIN_PASSWORD" ]; then
+          node scripts/create-admin.mjs admin@casamove.ma "$$CASAMOVE_SEED_ADMIN_PASSWORD" "Admin CasaMove" 0600000000
+        fi
     restart: "no"
 
 volumes:

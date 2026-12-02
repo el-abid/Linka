@@ -51,7 +51,7 @@ Comptes de démonstration :
 
 | Compte | Mot de passe | Rôle |
 |---|---|---|
-| `admin@casamove.ma` | `CasaMove2026!` | Admin |
+| `admin@casamove.ma` | Valeur locale de `CASAMOVE_SEED_ADMIN_PASSWORD` | Admin de démonstration |
 | `usager@casamove.ma` | `Usager2026!` | Usager avec abonnement proche de l'échéance |
 | `mensuel@casamove.ma` | `Mensuel2026!` | Usager sans relance |
 | `expire@casamove.ma` | `Expire2026!` | Usager expiré |
@@ -65,6 +65,8 @@ cp .env.docker.example .env.docker
 docker compose --env-file .env.docker up -d --build
 docker compose --env-file .env.docker run --rm --build seed
 ```
+
+Pour créer le compte admin de démonstration, renseigner d’abord `CASAMOVE_SEED_ADMIN_PASSWORD` dans `.env.docker`. Les comptes existants du volume restent disponibles.
 
 Sans fichier d'environnement, les valeurs de démonstration suffisent :
 

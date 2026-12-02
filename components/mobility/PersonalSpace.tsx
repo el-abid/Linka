@@ -10,6 +10,7 @@ import {
 } from "@/content/mobility";
 import { useProviderScope } from "@/components/providers/ProviderContext";
 import { stationById } from "@/lib/mobility/network";
+import { journeyUrl } from "@/lib/mobility/conversation-types";
 import type {
   MobilityPreferences,
   Notice,
@@ -140,7 +141,7 @@ export function PersonalSpace({ locale }: { locale: Locale }) {
     }
   }
   const route = (item: SavedJourney) =>
-    `${base}/journey?from=${item.from}&to=${item.to}&preference=${item.preference}`;
+    journeyUrl(locale, item, item.alternative);
   const frequency = new Map<
     string,
     { from: string; to: string; count: number }
@@ -179,10 +180,7 @@ export function PersonalSpace({ locale }: { locale: Locale }) {
           <section className="mob-card" data-reveal>
             <h2>{t("saved")}</h2>
             {active && (
-              <Link
-                className="mob-button mob-primary"
-                href={`${base}/journey`}
-              >
+              <Link className="mob-button mob-primary" href={`${base}/journey`}>
                 {t("resume")} · {t("companion")}
               </Link>
             )}
