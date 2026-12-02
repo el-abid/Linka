@@ -1,3 +1,4 @@
+import { CasaMoveLogo } from "@/components/brand/CasaMoveLogo";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -16,8 +17,7 @@ export function AuthShell({
     <main className="auth">
       <section className="auth__brand">
         <Link href="/fr" className="brand auth__logo">
-          <span className="brand__mark" aria-hidden />
-          CasaMove
+          <CasaMoveLogo tone="light" />
         </Link>
 
         <div>

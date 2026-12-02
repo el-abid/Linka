@@ -1,7 +1,56 @@
-.portal {
-  background: var(--sand);
-  min-height: calc(100vh - 72px);
-  padding-block-end: 72px;
+/* Titres : Baloo Bhaijaan 2 (licence OFL, voir fonts/OFL.txt) */
+@font-face {
+  font-family: "Baloo Bhaijaan 2";
+  src: url("./fonts/bb2-latin.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Baloo Bhaijaan 2";
+  src: url("./fonts/bb2-arabic.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range:
+    U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1,
+    U+08E3-08FF, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC;
+}
+
+/* Thème Linka : redéfinit les variables globales, uniquement sur le portail.
+   Le chat placé dans ce thème en hérite sans changer ses propres styles. */
+.portal-theme {
+  --majorelle: #1f3a93;
+  --night: #142766;
+  --cedar: #e3b76a;
+  --saffron: #f2b233;
+  --mist: #eef2fb;
+  --on-blue: #dfe6fa;
+  --display: "Baloo Bhaijaan 2", ui-rounded, system-ui, sans-serif;
+
+  --ink: #142766;
+  --indigo: #1f3a93;
+  --indigo-2: #1f3a93;
+  --amber: #f2b233;
+  --amber-soft: #fdf3dc;
+  --sand: #eef2fb;
+  --line: #d5dcee;
+  --line-strong: #1f3a93;
+  --muted: #4d5878;
+  --muted-2: #5b6580;
+  --surface-soft: #eef2fb;
+}
+
+.portal-theme :focus-visible {
+  outline-color: var(--majorelle);
+}
+
+.portal-hero :focus-visible,
+.portal-footer :focus-visible,
+.portal-theme .chat__head :focus-visible {
+  outline-color: var(--white);
 }
 
 .portal-container {
@@ -11,273 +60,503 @@
   padding-inline: clamp(20px, 4vw, 40px);
 }
 
+/* Le bouton du chat reste visible au-dessus des zones bleues. */
+.portal-theme .launcher {
+  border: 2px solid var(--white);
+}
+
+/* Textes du chat agrandis, sur le portail seulement */
+.portal-theme .chat__title {
+  font-size: 16px;
+}
+
+.portal-theme .chat__status,
+.portal-theme .chat__foot,
+.portal-theme .msg__source,
+.portal-theme .msg__ticket span {
+  font-size: 12px;
+}
+
+.portal-theme .msg {
+  font-size: 15px;
+}
+
+.portal-theme .quick {
+  gap: 8px;
+}
+
+.portal-theme .quick button {
+  min-height: 44px;
+  padding-inline: 16px;
+  font-size: 14px;
+}
+
+.portal-theme .chat__close {
+  width: 44px;
+  height: 44px;
+}
+
+.portal-theme .chat__input input {
+  height: 44px;
+  font-size: 16px;
+}
+
+.portal-theme .send {
+  width: 44px;
+  height: 44px;
+}
+
+/* ---------- Logo ---------- */
+
+.linka-logo {
+  width: auto;
+  max-width: none;
+}
+
+.linka-logo--color {
+  height: 48px;
+}
+
+.linka-logo--light {
+  height: 64px;
+}
+
+/* ---------- En-tête ---------- */
+
+/* Fond blanc opaque : le logo est une image posée sur blanc. */
 .portal-header {
   position: sticky;
   top: 0;
   z-index: 40;
-  background: rgba(255, 255, 255, 0.94);
+  background: var(--white);
   border-block-end: 1px solid var(--line);
-  backdrop-filter: blur(12px) saturate(1.25);
 }
 
 .portal-header__inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: 8px 16px;
   min-height: 72px;
 }
 
 .portal-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 18px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  color: var(--ink);
-}
-
-.portal-brand__mark {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  display: grid;
-  place-items: center;
-  background: var(--ink);
-  color: var(--amber);
-  font-size: 16px;
-  font-weight: 800;
+  flex: none;
 }
 
 .portal-header__actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
-.portal-link {
-  padding: 8px 10px;
-  border-radius: 999px;
-  color: var(--ink-2);
+.portal-header .lang a {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--muted);
   font-size: 14px;
-  font-weight: 600;
+  letter-spacing: 0;
 }
 
-.portal-link:hover {
-  background: var(--surface-soft);
+.portal-header .lang a:hover {
+  color: var(--majorelle);
+  background: var(--mist);
 }
 
+.portal-header .lang a[aria-current="true"] {
+  color: var(--white);
+  background: var(--majorelle);
+}
+
+.portal-link,
 .portal-cta {
   display: inline-flex;
   align-items: center;
-  height: 40px;
+  justify-content: center;
+  min-height: 44px;
   padding-inline: 16px;
-  border-radius: 10px;
-  background: var(--ink);
-  color: var(--white);
-  font-size: 13.5px;
+  border-radius: 999px;
+  font-size: 15px;
   font-weight: 650;
+  white-space: nowrap;
+  transition: background 0.18s var(--ease);
+}
+
+.portal-link {
+  color: var(--majorelle);
+}
+
+.portal-link:hover {
+  background: var(--mist);
+}
+
+.portal-cta {
+  background: var(--majorelle);
+  color: var(--white);
 }
 
 .portal-cta:hover {
-  background: #1d2a3d;
+  background: var(--night);
+}
+
+/* ---------- Accueil ---------- */
+
+.portal {
+  background: var(--white);
 }
 
 .portal-hero {
+  overflow: hidden;
+  background-color: var(--majorelle);
+  /* Moucharabieh : étoiles à huit branches */
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' fill='none' stroke='%23fff' stroke-opacity='.07' stroke-width='1.5'%3E%3Cpath d='M28 28h40v40H28zM48 19.7 76.3 48 48 76.3 19.7 48zM48 0v19.7M48 76.3V96M0 48h19.7M76.3 48H96'/%3E%3C/svg%3E");
+  color: var(--white);
+}
+
+.portal-hero__inner {
   display: grid;
-  gap: 18px;
-  padding-block: clamp(48px, 8vw, 96px) clamp(32px, 5vw, 56px);
+  grid-template-columns: minmax(0, 1fr) clamp(240px, 30vw, 360px);
+  align-items: end;
+  gap: clamp(32px, 6vw, 88px);
+  padding-block-start: 56px;
+}
+
+.portal-hero__text {
+  display: grid;
+  justify-items: start;
+  align-self: center;
+  gap: 16px;
+  padding-block-end: 56px;
+}
+
+.portal-hero__arch {
+  width: 100%;
+  height: auto;
 }
 
 .portal-kicker {
-  font-size: 11.5px;
-  font-weight: 750;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--green);
+  color: var(--saffron);
+  font-size: 16px;
+  font-weight: 700;
 }
 
-.portal-hero h1 {
-  max-width: 18ch;
-  font-size: clamp(2.5rem, 5.4vw, 4.8rem);
-  line-height: 1.02;
-  letter-spacing: -0.05em;
-  font-weight: 780;
-  color: var(--ink);
+.portal .portal-hero h1 {
+  max-width: none;
+  margin: 0;
+  color: var(--white);
+  font-family: var(--display);
+  font-size: clamp(2.25rem, 4.4vw, 4rem);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.portal .portal-hero h1:lang(ar) {
+  line-height: 1.3;
+  letter-spacing: 0;
 }
 
 .portal-hero p {
-  max-width: 58ch;
-  color: var(--muted);
-  font-size: clamp(1rem, 1.5vw, 1.2rem);
-  line-height: 1.65;
+  max-width: 54ch;
+  color: var(--on-blue);
+  font-size: clamp(1rem, 1.4vw, 1.1875rem);
+  line-height: 1.6;
+}
+
+.portal-hero__cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 52px;
+  margin-block-start: 8px;
+  padding-inline: 28px;
+  border-radius: 999px;
+  background: var(--saffron);
+  color: var(--night);
+  font-size: 17px;
+  font-weight: 700;
+  transition: background 0.18s var(--ease);
+}
+
+.portal-hero__cta:hover {
+  background: var(--cedar);
+}
+
+/* ---------- Modes de transport ---------- */
+
+.portal-modes {
+  display: grid;
+  gap: 56px;
+  padding-block: 64px 88px;
+  scroll-margin-top: 72px;
+}
+
+.portal-modes h2 {
+  margin-block-end: 20px;
+  color: var(--majorelle);
+  font-family: var(--display);
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.3;
 }
 
 .portal-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 16px;
-  padding-block-end: 40px;
+}
+
+.portal-grid--live {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.portal-grid--soon {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .provider-card {
-  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  min-height: 250px;
-  padding: 22px;
-  background: var(--surface);
+  gap: 16px;
+  padding: 24px;
   border: 1px solid var(--line);
-  border-block-start: 3px solid var(--card-accent, var(--amber));
   border-radius: 20px;
-  box-shadow: 0 1px 2px rgba(11, 23, 40, 0.04);
-  transition:
-    transform 0.18s var(--ease),
-    box-shadow 0.18s var(--ease),
-    border-color 0.18s var(--ease);
+  background: var(--white);
+  color: var(--ink);
 }
 
 .provider-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--line-strong);
-  border-block-start-color: var(--card-accent, var(--amber));
-  box-shadow: var(--shadow-md);
+  border-color: var(--majorelle);
 }
 
-.provider-card__top {
+.provider-card__body {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
 }
 
+/* Icône posée dans l'arche */
 .provider-card__icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
   display: grid;
-  place-items: center;
-  background: var(--card-soft, var(--amber-soft));
-  color: var(--card-accent, var(--amber));
+  flex: none;
+  place-items: end center;
+  width: 64px;
+  color: var(--majorelle);
 }
 
-.provider-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  background: var(--surface-soft);
-  border: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 11px;
+.provider-card__icon > * {
+  grid-area: 1 / 1;
+}
+
+.provider-card__icon > :last-child {
+  margin-block-end: 14px;
+}
+
+.provider-card__arch {
+  width: 100%;
+  height: auto;
+  color: #dbe4f8;
+}
+
+/* Modes disponibles : l'arche repose sur le bas de la carte */
+.provider-card--live {
+  flex-direction: row-reverse;
+  gap: 24px;
+  padding: 32px 32px 0;
+  border-color: transparent;
+  background: var(--mist);
+}
+
+.provider-card--live .provider-card__body {
+  padding-block-end: 32px;
+}
+
+.provider-card--live .provider-card__icon {
+  align-self: flex-end;
+  width: 152px;
+  color: var(--night);
+}
+
+.provider-card--live .provider-card__icon > :last-child {
+  margin-block-end: 36px;
+}
+
+.provider-card--live .provider-card__arch {
+  color: var(--cedar);
+}
+
+.provider-card h3 {
+  font-family: var(--display);
+  font-size: 1.375rem;
   font-weight: 700;
+  line-height: 1.25;
 }
 
-.provider-status::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.provider-status--live {
-  background: var(--teal-soft);
-  border-color: transparent;
-  color: var(--teal-700);
-}
-
-.provider-status--soon {
-  background: var(--amber-soft);
-  border-color: transparent;
-  color: #8a5a00;
-}
-
-.provider-card h2 {
-  font-size: 1.32rem;
-  letter-spacing: -0.025em;
-  color: var(--ink);
+.provider-card--live h3 {
+  font-size: 2.25rem;
+  font-weight: 800;
+  line-height: 1.1;
 }
 
 .provider-card__mode {
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 600;
+  line-height: 1.5;
 }
 
 .provider-card p {
-  flex: 1;
   color: var(--muted);
-  font-size: 14px;
-  line-height: 1.6;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.provider-card--live .provider-card__mode + p {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 .provider-card__cta {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  margin-block-start: 4px;
-  color: var(--ink);
-  font-size: 13.5px;
+  gap: 8px;
+  min-height: 44px;
+  margin-block-start: auto;
+  padding-inline: 20px;
+  border-radius: 999px;
+  background: var(--majorelle);
+  color: var(--white);
+  font-size: 15px;
   font-weight: 700;
 }
 
-.provider-card__cta span {
-  transition: transform 0.18s var(--ease);
+.provider-card p + .provider-card__cta {
+  transform: translateY(8px);
 }
 
-.provider-card:hover .provider-card__cta span {
-  transform: translateX(3px);
+.provider-card:hover .provider-card__cta {
+  background: var(--night);
 }
 
+[dir="rtl"] .provider-card__cta span {
+  transform: scaleX(-1);
+}
+
+/* ---------- Pied de page ---------- */
+
+/* Même bleu que le fond de l'image du logo blanc.
+   Le texte suit le logo pour laisser le coin au bouton du chat. */
 .portal-footer {
-  background: var(--ink);
-  color: #c7d2e0;
-  padding-block: 28px;
+  background: var(--majorelle);
+  padding-block: 32px;
 }
 
 .portal-footer__inner {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 20px;
+  gap: 8px 32px;
   flex-wrap: wrap;
 }
 
-.portal-footer__brand {
-  color: var(--white);
-  font-weight: 800;
-  letter-spacing: -0.02em;
+.portal-footer p {
+  color: var(--on-blue);
+  font-size: 14px;
 }
 
-.portal-footer p {
-  font-size: 12.5px;
-  color: #9aa8b8;
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1023px) {
+  .portal-grid--live {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .portal-grid--soon {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 720px) {
-  .portal-header__actions .portal-link {
-    display: none;
+  .portal-header {
+    position: static;
   }
 
-  .portal-hero h1 {
-    max-width: 14ch;
+  .portal-header__inner {
+    flex-wrap: wrap;
+    padding-block: 12px;
   }
 
-  .portal-grid {
-    grid-template-columns: 1fr;
+  .portal-header__actions {
+    display: contents;
+  }
+
+  .portal-link,
+  .portal-cta {
+    flex: 1 1 40%;
+  }
+
+  .portal-link {
+    background: var(--mist);
+  }
+
+  .portal-hero__inner {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    gap: 0;
+    padding-block-start: 40px;
+  }
+
+  .portal-hero__text {
+    width: 100%;
+    padding-block-end: 40px;
+  }
+
+  .portal-hero__arch {
+    width: min(62vw, 260px);
+  }
+
+  .portal-modes {
+    gap: 40px;
+    padding-block: 40px 56px;
+    scroll-margin-top: 0;
+  }
+
+  .portal-grid--soon {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
   }
 
   .provider-card {
-    min-height: 220px;
+    flex-direction: row;
+    align-items: center;
+    padding: 16px;
   }
 
-  .portal-footer__inner {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 8px;
+  .provider-card--live {
+    flex-direction: row-reverse;
+    align-items: stretch;
+    gap: 12px;
+    padding: 24px 20px 0;
+  }
+
+  .provider-card--live .provider-card__body {
+    padding-block-end: 28px;
+  }
+
+  .provider-card--live .provider-card__icon {
+    width: 88px;
+  }
+
+  .provider-card--live .provider-card__icon > :last-child {
+    width: 48px;
+    height: 48px;
+    margin-block-end: 18px;
+  }
+
+  .portal-footer {
+    padding-block-end: 88px;
   }
 }

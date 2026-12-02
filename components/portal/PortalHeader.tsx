@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { localeNames, locales, type Locale } from "@/content/dictionary";
 import { portalText } from "@/content/portal";
+import { LinkaLogo } from "@/components/brand/LinkaLogo";
 
 export function PortalHeader({
   locale,
@@ -13,13 +14,10 @@ export function PortalHeader({
   languageLabel: string;
 }) {
   return (
-    <header className="portal-header">
+    <header className="portal-header portal-theme">
       <div className="portal-container portal-header__inner">
         <Link href={`/${locale}`} className="portal-brand">
-          <span className="portal-brand__mark" aria-hidden>
-            M
-          </span>
-          {portalText(locale, "brand")}
+          <LinkaLogo />
         </Link>
 
         <div className="portal-header__actions">

@@ -12,6 +12,8 @@ import {
 import { mobilityText } from "@/content/mobility";
 import { portalText } from "@/content/portal";
 import { useProviderScope } from "@/components/providers/ProviderContext";
+import { CasabusLogo } from "@/components/brand/CasabusLogo";
+import { CasaMoveLogo } from "@/components/brand/CasaMoveLogo";
 import { BrandMark } from "./BrandMark";
 import { LogoutButton } from "./LogoutButton";
 
@@ -59,8 +61,16 @@ export function Header({
           className="brand"
           aria-label={brand}
         >
-          <BrandMark provider={provider} brand={brand} accent={accent} />
-          {brand}
+          {provider === "tram" ? (
+            <CasaMoveLogo />
+          ) : provider === "bus" ? (
+            <CasabusLogo />
+          ) : (
+            <>
+              <BrandMark provider={provider} brand={brand} accent={accent} />
+              {brand}
+            </>
+          )}
         </Link>
 
         <nav

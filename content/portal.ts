@@ -15,6 +15,7 @@ const texts = {
     "الطرامواي، الحافلة، القطار، الجوي، البحري والنقل الخاص. اختر وسيلتك ودع المساعد يتكفل بالباقي.",
     "Tram, bus, train, air, sea and private transport. Pick a mode and let the assistant handle the rest.",
   ],
+  explore: ["Voir les transports", "اكتشف وسائل النقل", "See all transport"],
   open: ["Ouvrir", "افتح", "Open"],
   live: ["Disponible", "متاح", "Available"],
   soon: ["Bientôt", "قريبًا", "Soon"],
@@ -32,6 +33,11 @@ const texts = {
     "Le sous-site est en préparation. Les données publiques sont en cours de vérification avant publication.",
     "الموقع الفرعي قيد الإعداد. يتم التحقق من البيانات العمومية قبل نشرها.",
     "The subsite is in preparation. Public data is being verified before publication.",
+  ],
+  rights: [
+    "© 2026 Linka. Démonstration.",
+    "© 2026 Linka. نسخة تجريبية.",
+    "© 2026 Linka. Demo.",
   ],
   source: ["Sources", "المصادر", "Sources"],
   footer: [
