@@ -8,10 +8,19 @@ Application Next.js 16 unique, sans service Python : site public FR/AR/EN, chat 
 - `npm run typecheck`, `npm run format:check`. Pas d'ESLint : `typescript-eslint` ne supporte pas TypeScript 7.
 - `npm run test` : build Next puis Vitest. Le build est obligatoire : `tests/setup/global.ts` vérifie `.next/BUILD_ID`.
 - `npm run test:unit` et `test:api` ne buildent pas : lancer `npm run build` d'abord si `.next` est absent.
+- `npm run test:unit:offline` lance les tests unitaires sans Next.js ni PostgreSQL. Le test qui exerce le rate limiting sur PostgreSQL reste dans la suite habituelle.
 - Les suites unit et api passent par le setup global : serveur Next dédié sur **3210** et base `casamove_test` recréée. Un serveur déjà sur 3210 fait échouer le setup.
 - `npm run test:smoke` appelle NVIDIA et se saute automatiquement sans `NVIDIA_API_KEY`.
 
 ## Base de données
+
+### Déploiement Docker permanent
+
+- Utiliser le projet Compose `casamove` et le fichier `compose.yaml` de la copie de travail de CasaMove. Le site et les API partagent le service `app` sur le port 3000. Le service `db` conserve le volume `casamove_postgres_data` et le réseau `casamove_default`.
+- Avant une intervention, vérifier `docker compose -p casamove ps -a` et les montages. Si les conteneurs sont arrêtés, les redémarrer avec `docker compose -p casamove start --wait`.
+- Après un changement de code, mettre à jour uniquement le service concerné. Pour le site et le chat, utiliser `docker compose -p casamove up -d --build --no-deps --wait app`. Laisser PostgreSQL en cours d’exécution et utiliser les paramètres du déploiement. Charger `NVIDIA_API_KEY` dans le processus qui exécute Compose si nécessaire, sans afficher sa valeur.
+- Utiliser les tests unitaires sans serveur et la validation sur le déploiement existant. Réserver les écritures de test à des fixtures explicitement identifiées. Les tests avec remise à zéro de `casamove_test` exigent une base locale de test dédiée hors Compose. Ne pas créer de projet Docker parallèle à chaque intervention.
+- Pour le nettoyage, retirer uniquement les conteneurs et les tags d’images obsolètes identifiés, puis les réseaux vides de ces projets. Confirmer que les bases résident dans des volumes préservés. Demander l’accord de l’utilisateur avant toute suppression de volume ou de données potentiellement utiles. Ne jamais utiliser de prune global ni `docker compose down -v`.
 
 - Cluster PG18 local dans `.pgdata`, port 5544, piloté par `scripts/db.ps1`. Les binaires sont codés en dur (`C:\Program Files\PostgreSQL\18\bin`) : scripts Windows uniquement.
 - L'application ne lit que `CASAMOVE_DATABASE_URL` (`lib/db.ts`). `DATABASE_URL` est volontairement ignorée : sur ce poste cette variable globale appartient au projet dental_saas. Les scripts résolvent l'URL via `scripts/db-url.mjs`.

@@ -89,6 +89,34 @@ export function edgeWithinImpact(edge: NetworkEdge, impact: Impact): boolean {
   );
 }
 
+export function networkImpactRules(impacts: readonly Impact[]) {
+  const suspended = new Set(
+    impacts
+      .filter(({ effect }) => effect === "line-suspension")
+      .map(({ line }) => line)
+  );
+  const closed = new Set([
+    ...[...stationById.values()]
+      .filter(({ boarding }) => boarding === "unconfirmed")
+      .map(({ id }) => id),
+    ...impacts.flatMap(({ effect, station }) =>
+      effect === "station-closure" && station ? [station] : []
+    ),
+  ]);
+  const blocks = impacts.filter(({ effect }) => effect === "segment-closure");
+  const delays = impacts.filter(({ effect }) => effect === "delay");
+  return {
+    suspended,
+    closed,
+    blocksEdge: (edge: NetworkEdge) =>
+      blocks.some((impact) => edgeWithinImpact(edge, impact)),
+    delayMinutes: (edge: NetworkEdge) =>
+      edge.kind === "ride"
+        ? delays.filter((impact) => edgeWithinImpact(edge, impact)).length * 2
+        : 0,
+  };
+}
+
 function isAffectedStation(id: string, impact: Impact) {
   if (impact.station && !impact.endStation) return id === impact.station;
   return stationById.get(id)?.line === impact.line;
@@ -117,20 +145,18 @@ export function affectsJourney(
       if (impact.effect === "information") return false;
       if (impact.effect === "accessibility")
         return leg.stations.some((id) => isAffectedStation(id, impact));
-      return leg.stations
-        .slice(1)
-        .some((to, i) =>
-          edgeWithinImpact(
-            {
-              id: edgeId(leg.stations[i], to),
-              kind: "ride",
-              from: leg.stations[i],
-              to,
-              minutes: 0,
-            },
-            impact
-          )
-        );
+      return leg.stations.slice(1).some((to, i) =>
+        edgeWithinImpact(
+          {
+            id: edgeId(leg.stations[i], to),
+            kind: "ride",
+            from: leg.stations[i],
+            to,
+            minutes: 0,
+          },
+          impact
+        )
+      );
     })
   );
 }
@@ -328,29 +354,20 @@ export function planJourney(
   const to = stationById.get(input.to);
   if (!from || !to) return fail("unknown-station");
   if (from.id === to.id) return fail("same-station");
-  const suspended = new Set([
-    ...(input.avoidLines ?? []),
-    ...impacts
-      .filter((impact) => impact.effect === "line-suspension")
-      .map((impact) => impact.line),
-  ]);
+  const { suspended, closed, blocksEdge, delayMinutes } =
+    networkImpactRules(impacts);
+  const avoidedLines = new Set(input.avoidLines);
   const avoid = new Set(input.avoidStations);
-  const closed = new Set([
-    ...[...stationById.values()]
-      .filter((station) => station.boarding === "unconfirmed")
-      .map((station) => station.id),
-    ...impacts.flatMap((impact) =>
-      impact.effect === "station-closure" && impact.station
-        ? [impact.station]
-        : []
-    ),
-  ]);
   const restrictions = impacts.filter(
     (impact) => impact.effect === "accessibility"
   );
   const unavailable = (id: string) => {
     const station = stationById.get(id)!;
-    return avoid.has(id) || suspended.has(station.line);
+    return (
+      avoid.has(id) ||
+      suspended.has(station.line) ||
+      avoidedLines.has(station.line)
+    );
   };
   const cannotBoard = (id: string) =>
     closed.has(id) ||
@@ -361,10 +378,6 @@ export function planJourney(
   if (cannotBoard(from.id) || cannotBoard(to.id))
     return fail("unavailable-station");
   const graph = new Map<string, Step[]>();
-  const blocks = impacts.filter(
-    (impact) => impact.effect === "segment-closure"
-  );
-  const delays = impacts.filter((impact) => impact.effect === "delay");
   for (const edge of [...rideEdges, ...transfers]) {
     if (unavailable(edge.from) || unavailable(edge.to)) continue;
     if (
@@ -372,11 +385,8 @@ export function planJourney(
       (cannotBoard(edge.from) || cannotBoard(edge.to))
     )
       continue;
-    if (blocks.some((impact) => edgeWithinImpact(edge, impact))) continue;
-    const delay =
-      edge.kind === "ride"
-        ? delays.filter((impact) => edgeWithinImpact(edge, impact)).length * 2
-        : 0;
+    if (blocksEdge(edge)) continue;
+    const delay = delayMinutes(edge);
     for (const [from, to] of [
       [edge.from, edge.to],
       [edge.to, edge.from],

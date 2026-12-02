@@ -1,8 +1,12 @@
 import alsaNetwork from "@/content/providers/alsa/network.json";
 import {
+  edgeId,
   lines as tramLines,
+  normalizeStationText,
+  stationById,
   stations as tramStations,
 } from "@/lib/mobility/network";
+import { networkImpactRules, type Impact } from "@/lib/mobility/routing";
 
 export type IntermodalMode = "tram" | "bus" | "train" | "walk";
 
@@ -43,6 +47,45 @@ type Edge = {
   line: string | null;
 };
 
+type TravelPath = {
+  nodes: string[];
+  steps: (Edge & { from: string })[];
+  minutes: number;
+};
+
+function constraints(impacts: readonly Impact[]) {
+  const rules = networkImpactRules(impacts);
+  const station = (id: string) =>
+    id.startsWith("tram:") ? stationById.get(id.slice(5)) : undefined;
+  const canBoard = (id: string) => {
+    const stop = station(id);
+    return (
+      !stop || (!rules.closed.has(stop.id) && !rules.suspended.has(stop.line))
+    );
+  };
+  return {
+    canBoard,
+    edgeMinutes(from: string, edge: Edge): number | null {
+      if (edge.mode === "walk")
+        return canBoard(from) && canBoard(edge.to) ? edge.minutes : null;
+      if (edge.mode !== "tram") return edge.minutes;
+      const first = station(from);
+      const last = station(edge.to);
+      if (!first || !last || rules.suspended.has(first.line)) return null;
+      const ride = {
+        id: edgeId(first.id, last.id),
+        kind: "ride" as const,
+        from: first.id,
+        to: last.id,
+        minutes: edge.minutes,
+      };
+      return rules.blocksEdge(ride)
+        ? null
+        : edge.minutes + rules.delayMinutes(ride);
+    },
+  };
+}
+
 const RIDE_MINUTES = 2;
 const TRANSFER_MINUTES = 4;
 
@@ -68,7 +111,13 @@ function addNode(id: string, name: string, mode: IntermodalMode) {
   nodes.set(id, { id, name, mode, canonical: canonicalPlace(name) });
 }
 
-function addEdge(from: string, to: string, minutes: number, mode: IntermodalMode, line: string | null) {
+function addEdge(
+  from: string,
+  to: string,
+  minutes: number,
+  mode: IntermodalMode,
+  line: string | null
+) {
   const list = graph.get(from) ?? [];
   list.push({ to, minutes, mode, line });
   graph.set(from, list);
@@ -157,6 +206,22 @@ for (const node of nodes.values()) {
 }
 
 function resolve(query: string): string[] {
+  const normalized = normalizeStationText(query);
+  if (/\p{Script=Arabic}/u.test(normalized)) {
+    const stops = tramStations.filter((stop) =>
+      [stop.ar, ...stop.aliases].some(
+        (name) => normalizeStationText(name) === normalized
+      )
+    );
+    return [
+      ...new Set(
+        stops.flatMap(
+          (stop) =>
+            placeIndex.get(canonicalPlace(stop.fr)) ?? [`tram:${stop.id}`]
+        )
+      ),
+    ].slice(0, 8);
+  }
   const needle = canonicalPlace(query);
   if (!needle || needle.length < 3) return [];
 
@@ -167,7 +232,10 @@ function resolve(query: string): string[] {
   const contains: string[] = [];
   for (const node of nodes.values()) {
     if (!node.canonical) continue;
-    if (node.canonical.startsWith(needle) || needle.startsWith(node.canonical)) {
+    if (
+      node.canonical.startsWith(needle) ||
+      needle.startsWith(node.canonical)
+    ) {
       prefix.push(node.id);
     } else if (needle.length >= 5 && node.canonical.includes(needle)) {
       contains.push(node.id);
@@ -179,8 +247,9 @@ function resolve(query: string): string[] {
 
 function shortestPath(
   starts: string[],
-  goals: Set<string>
-): { path: string[]; minutes: number } | null {
+  goals: Set<string>,
+  traffic: ReturnType<typeof constraints>
+): TravelPath | null {
   const distances = new Map<string, number>();
   const previous = new Map<string, { node: string; edge: Edge }>();
   const queue: { id: string; distance: number }[] = [];
@@ -195,21 +264,25 @@ function shortestPath(
     const current = queue.shift()!;
     if (current.distance > (distances.get(current.id) ?? Infinity)) continue;
     if (goals.has(current.id)) {
-      const path = [current.id];
+      const nodes = [current.id];
+      const steps: TravelPath["steps"] = [];
       let cursor = current.id;
       while (previous.has(cursor)) {
         const step = previous.get(cursor)!;
-        path.unshift(step.node);
+        nodes.unshift(step.node);
+        steps.unshift({ ...step.edge, from: step.node });
         cursor = step.node;
       }
-      return { path, minutes: current.distance };
+      return { nodes, steps, minutes: current.distance };
     }
 
     for (const edge of graph.get(current.id) ?? []) {
-      const next = current.distance + edge.minutes;
+      const minutes = traffic.edgeMinutes(current.id, edge);
+      if (minutes === null) continue;
+      const next = current.distance + minutes;
       if (next >= (distances.get(edge.to) ?? Infinity)) continue;
       distances.set(edge.to, next);
-      previous.set(edge.to, { node: current.id, edge });
+      previous.set(edge.to, { node: current.id, edge: { ...edge, minutes } });
       queue.push({ id: edge.to, distance: next });
     }
   }
@@ -217,20 +290,13 @@ function shortestPath(
   return null;
 }
 
-function compress(
-  path: string[],
-  goals: Set<string>
-): IntermodalLeg[] {
+function compress(steps: TravelPath["steps"]): IntermodalLeg[] {
   const legs: IntermodalLeg[] = [];
   let current: IntermodalLeg | null = null;
 
-  for (let index = 0; index < path.length - 1; index += 1) {
-    const from = path[index];
-    const to = path[index + 1];
-    const edge = (graph.get(from) ?? []).find((item) => item.to === to);
-    if (!edge) continue;
-    const fromNode = nodes.get(from)!;
-    const toNode = nodes.get(to)!;
+  for (const edge of steps) {
+    const fromNode = nodes.get(edge.from)!;
+    const toNode = nodes.get(edge.to)!;
 
     if (
       current &&
@@ -253,11 +319,6 @@ function compress(
       minutes: edge.minutes,
       stops: edge.mode === "walk" ? 0 : 1,
     };
-
-    if (goals.has(to) && index === path.length - 2) {
-      legs.push(current);
-      current = null;
-    }
   }
 
   if (current) legs.push(current);
@@ -268,37 +329,70 @@ export function planIntermodal(
   fromQuery: string,
   toQuery: string
 ): IntermodalItinerary | null {
+  return planOperationalIntermodal(fromQuery, toQuery, []).route;
+}
+
+export function planOperationalIntermodal<T extends Impact>(
+  fromQuery: string,
+  toQuery: string,
+  impacts: readonly T[]
+) {
   const starts = resolve(fromQuery);
-  const goals = new Set(resolve(toQuery));
-  if (starts.length === 0 || goals.size === 0) return null;
-
-  let best: { path: string[]; minutes: number } | null = null;
-  for (const start of starts) {
-    const result = shortestPath([start], goals);
-    if (result && (!best || result.minutes < best.minutes)) best = result;
-  }
-
-  if (!best) return null;
-
-  const legs = compress(best.path, goals).filter(
-    (leg) => leg.mode !== "walk" || leg.minutes >= TRANSFER_MINUTES
+  const goals = resolve(toQuery);
+  if (!starts.length || !goals.length)
+    return { route: null, known: false, affected: [] as T[], detour: false };
+  const calculate = (traffic: ReturnType<typeof constraints>) =>
+    shortestPath(
+      starts.filter(traffic.canBoard),
+      new Set(goals.filter(traffic.canBoard)),
+      traffic
+    );
+  const current = calculate(constraints(impacts));
+  const baseline = impacts.length ? calculate(constraints([])) : current;
+  const affected = impacts.filter((impact) => {
+    const rules = constraints([impact]);
+    return [baseline, current].some(
+      (path) =>
+        path &&
+        (!rules.canBoard(path.nodes[0]) ||
+          !rules.canBoard(path.nodes.at(-1)!) ||
+          path.steps.some((edge) => {
+            const minutes = rules.edgeMinutes(edge.from, edge);
+            return minutes === null || minutes > edge.minutes;
+          }))
+    );
+  });
+  if (!current?.steps.length)
+    return { route: null, known: true, affected, detour: false };
+  const detour = affected.some(
+    ({ effect }) =>
+      effect === "segment-closure" ||
+      effect === "line-suspension" ||
+      effect === "station-closure"
   );
-
-  if (legs.length === 0) return null;
-
   return {
-    from: nodes.get(best.path[0])!.name,
-    to: nodes.get(best.path[best.path.length - 1])!.name,
-    minutes: best.minutes,
-    legs,
+    route: {
+      from: nodes.get(current.nodes[0])!.name,
+      to: nodes.get(current.nodes.at(-1)!)!.name,
+      minutes: current.minutes,
+      legs: compress(current.steps),
+    },
+    known: true,
+    affected,
+    detour,
   };
 }
 
 export function intermodalStats() {
   return {
     nodes: nodes.size,
-    edges: [...graph.values()].reduce((total, edges) => total + edges.length, 0),
+    edges: [...graph.values()].reduce(
+      (total, edges) => total + edges.length,
+      0
+    ),
     tramStations: tramStations.length,
-    busStops: new Set([...nodes.values()].filter((n) => n.mode === "bus").map((n) => n.id)).size,
+    busStops: new Set(
+      [...nodes.values()].filter((n) => n.mode === "bus").map((n) => n.id)
+    ).size,
   };
 }

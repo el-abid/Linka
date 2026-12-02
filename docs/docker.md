@@ -23,10 +23,10 @@ Le runtime copie `.next/standalone`, `.next/static` et `lib/agent/embeddings.jso
 
 Une étape `tools` existe pour le seed. Elle embarque `node_modules`, `scripts/` et `lib/db.ts`, sans le build Next.
 
-## 3. Démarrage
+## 3. Démarrage initial
 
 ```bash
-cp .env.docker.example .env.docker
+test -e .env.docker || cp .env.docker.example .env.docker
 docker compose --env-file .env.docker up -d --build
 docker compose --env-file .env.docker run --rm seed
 ```
@@ -67,15 +67,16 @@ Le mot de passe est inséré dans `CASAMOVE_DATABASE_URL`. Il doit être compati
 
 ## 5. Exploitation
 
+Le projet permanent est `casamove`. Depuis la copie de travail CasaMove, vérifier les services et les montages avant toute intervention. Si les conteneurs sont arrêtés, utiliser `docker compose -p casamove start --wait`. Pour une modification du site, du chat ou du planificateur, reconstruire seulement `app` avec ses paramètres d’environnement existants. La [configuration NVIDIA sous Windows](integration-casamove.md#activation-de-nvidia-nim) décrit comment charger la clé sans l’afficher.
+
 ```bash
-docker compose ps
-docker compose logs -f app
-docker compose exec db psql -U casamove -d casamove
-docker compose down
-docker compose down -v
+docker compose -p casamove ps -a
+docker compose -p casamove up -d --build --no-deps --wait app
+docker compose -p casamove logs -f app
+docker compose -p casamove exec db psql -U casamove -d casamove
 ```
 
-`down` conserve le volume. `down -v` supprime la base.
+Réutiliser le réseau `casamove_default`, le volume `casamove_postgres_data` et le port 3000. Pour les tests d’une correction, lancer `npm run test:unit:offline` et valider les interactions sur l’instance existante. Retirer les ressources obsolètes par leur nom après vérification des montages et des dépendances. Conserver les volumes et demander une autorisation explicite avant toute suppression de données persistantes.
 
 Sauvegarde :
 
@@ -119,7 +120,7 @@ Vérifications effectuées le 25 novembre 2026 :
 | Symptôme | Cause probable | Geste |
 |---|---|---|
 | `port is already allocated` | Un serveur local écoute sur 3000 | Arrêter `npm run start` ou changer `APP_PORT` |
-| `password authentication failed` | Volume créé avec d'autres identifiants | `docker compose down -v`, puis relancer |
+| `password authentication failed` | Identifiants incompatibles avec le volume existant | Rétablir les identifiants du déploiement. Faire une sauvegarde avant toute intervention sur la base |
 | `Invalid URL` au démarrage | Mot de passe non encodé dans `CASAMOVE_DATABASE_URL` | Utiliser un mot de passe URL-safe |
 | Health `503` | Postgres pas prêt ou schéma en erreur | Vérifier `docker compose logs db` |
 | Pas de réponse LLM | `NVIDIA_API_KEY` absente | Le lexical prend le relais, ou renseigner la clé |

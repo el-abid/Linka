@@ -3,8 +3,10 @@ import { isGraphInterrupt } from "@langchain/langgraph";
 
 import type { Locale } from "@/content/dictionary";
 import type { ProviderId } from "@/content/providers";
+import { connectedText } from "@/content/connected-mobility";
+import { mobilityText } from "@/content/mobility";
 import {
-  planIntermodal,
+  planOperationalIntermodal,
   type IntermodalItinerary,
 } from "@/lib/mobility/intermodal";
 import {
@@ -12,7 +14,13 @@ import {
   type ConversationalJourney,
   type JourneyContext,
 } from "@/lib/mobility/conversation-types";
-import { isCanonicalStation, mobilityAction } from "./mobility-assistant";
+import {
+  getNetworkStatus,
+  hasTramReference,
+  incidentReferences,
+  isCanonicalStation,
+  mobilityAction,
+} from "./mobility-assistant";
 import { observe } from "./activity";
 import { getGraph } from "./graph";
 import type { Source, Ticket } from "./types";
@@ -276,7 +284,10 @@ export async function generalReply(input: {
     (!wantsOtherMode &&
       ((mobility === "plan" && (canonicalPair || !route)) ||
         (mobility === "incidents" &&
-          (!provider || provider === "tram" || journeyContext.incidentId))))
+          (!provider ||
+            provider === "tram" ||
+            hasTramReference(message) ||
+            journeyContext.incidentId))))
   ) {
     return providerReply(
       "tram",
@@ -290,22 +301,38 @@ export async function generalReply(input: {
   }
 
   if (route) {
-    const itinerary = await observe(
+    const status = await getNetworkStatus().catch(() => null);
+    if (!status)
+      return {
+        reply: connectedText(locale, "unavailable"),
+        sources: [],
+        intent: "intermodal",
+        provider: "general",
+      };
+    const plan = await observe(
       "tool",
       "plan_intermodal",
-      () => planIntermodal(route.from, route.to),
+      () => planOperationalIntermodal(route.from, route.to, status.incidents),
       {
         summarise: (value) => ({
-          count: value?.legs.length ?? 0,
-          outcome: value ? "ok" : "no-route",
+          count: value.route?.legs.length ?? 0,
+          outcome: value.route ? "ok" : "no-route",
         }),
       }
     );
-    if (itinerary) {
+    const relevant = plan.affected.filter(({ published }) => published);
+    const warning = relevant.length ? incidentReferences(relevant, locale) : "";
+    if (plan.route) {
       return {
-        reply: formatItinerary(itinerary, locale),
+        reply: [
+          formatItinerary(plan.route, locale),
+          warning,
+          warning && plan.detour ? connectedText(locale, "detour") : "",
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
         sources: [SOURCE[locale]],
-        route: itinerary,
+        route: plan.route,
         intent: "intermodal",
         provider: "general",
         confidence: 1,
@@ -313,17 +340,35 @@ export async function generalReply(input: {
     }
 
     return {
-      reply:
-        locale === "ar"
-          ? "لم أجد هاتين المحطتين في الشبكة. جرّب أسماء مثل Casa Port، Sidi Moumen، Casa Voyageurs، Aéroport Mohammed V أو Rabat."
-          : locale === "en"
-            ? "I could not find these two stops in the network. Try Casa Port, Sidi Moumen, Casa Voyageurs, Mohammed V airport or Rabat."
-            : "Je n’ai pas trouvé ces deux arrêts dans le réseau. Essayez Casa Port, Sidi Moumen, Casa Voyageurs, Aéroport Mohammed V ou Rabat.",
+      reply: [
+        plan.known
+          ? mobilityText(locale, "no-route")
+          : locale === "ar"
+            ? "لم أجد هاتين المحطتين في الشبكة. جرّب أسماء مثل Casa Port، Sidi Moumen، Casa Voyageurs، Aéroport Mohammed V أو Rabat."
+            : locale === "en"
+              ? "I could not find these two stops in the network. Try Casa Port, Sidi Moumen, Casa Voyageurs, Mohammed V airport or Rabat."
+              : "Je n’ai pas trouvé ces deux arrêts dans le réseau. Essayez Casa Port, Sidi Moumen, Casa Voyageurs, Aéroport Mohammed V ou Rabat.",
+        warning,
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
       sources: [],
       intent: "intermodal",
       provider: "general",
       confidence: 1,
     };
+  }
+
+  if (!provider && hasTramReference(message)) {
+    return providerReply(
+      "tram",
+      message,
+      locale,
+      userId,
+      sessionId,
+      null,
+      journeyContext
+    );
   }
 
   if (provider) {

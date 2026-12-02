@@ -21,6 +21,7 @@
     "db:admin": "node scripts/create-admin.mjs",
     "test:api": "vitest run tests/api",
     "test:unit": "vitest run tests/unit",
+    "test:unit:offline": "vitest run --config vitest.offline.config.ts",
     "embeddings:build": "node scripts/build-embeddings.mjs",
     "test:smoke": "vitest run --config vitest.smoke.config.ts",
     "tickets:reclassify": "node scripts/reclassify-tickets.ts",

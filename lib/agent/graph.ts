@@ -16,7 +16,11 @@ import { normalize, type KnowledgeDoc } from "./corpus";
 import type { ProviderId } from "@/content/providers";
 import { retrieveHybrid, routeDocuments } from "./retrieval";
 import { activityNote, observe } from "./activity";
-import { mobilityAction, respondToMobility } from "./mobility-assistant";
+import {
+  mobilityAction,
+  relevantIncidentNotice,
+  respondToMobility,
+} from "./mobility-assistant";
 import {
   readJourneyContext,
   type ConversationalJourney,
@@ -255,24 +259,35 @@ async function supervisor(state: AgentStateType) {
       {
         role: "system",
         content: `Tu es le superviseur d'un service client de transport à Casablanca.
-Classe le message dans une intention : information, reclamation, support, conversation ou inconnu.
+Classe le message dans une intention : information, reclamation, support, etat_reseau, conversation ou inconnu.
 Une réclamation décrit un problème vécu et imputable au réseau : retard, agression, insulte, propreté, remboursement, panne.
 Une information couvre les horaires, tarifs, trajets, correspondances, agences, accessibilité, objets perdus, procédures et documents à fournir. Une demande du type "comment faire" est une information.
-Une demande support est transactionnelle : statut d'un dossier avec un numéro CM-..., liste de mes dossiers, perturbation active sur une ligne.
+Une demande support est transactionnelle : statut d'un dossier avec un numéro CM-..., liste de mes dossiers ou mon abonnement.
+etat_reseau correspond à une question sur la circulation actuelle, une ligne en service, un arrêt desservi maintenant ou un incident en cours. Applique ce choix aux questions en français, anglais, arabe ou darija. Des horaires habituels relèvent de information.
 Une conversation couvre les salutations, l'identité de l'assistant, ses capacités, les remerciements et le small talk.
-Exemples : "Bonjour" = conversation. "Tu es qui ?" = conversation. "Que peux-tu faire ?" = conversation. "J'ai perdu mon objet" = information. "Comment déposer une réclamation ?" = information. "Le tram avait 20 minutes de retard" = reclamation. "Où est mon dossier CM-2026-000157 ?" = support. "La ligne 1 est-elle perturbée ?" = support.
+Exemples : "Bonjour" = conversation. "Tu es qui ?" = conversation. "Que peux-tu faire ?" = conversation. "J'ai perdu mon objet" = information. "Comment déposer une réclamation ?" = information. "Le tram avait 20 minutes de retard" = reclamation. "Où est mon dossier CM-2026-000157 ?" = support. "La ligne 1 est-elle perturbée ?" = etat_reseau.
 
 ${CLASSIFICATION_RULES}
 
 ${UNTRUSTED_DATA_RULE}
 
 Réponds uniquement par un JSON valide, sans texte autour :
-{"intent":"information|reclamation|support|conversation|inconnu","confidence":0.0,"theme":"ponctualité|information|propreté|sécurité|accessibilité|abonnement","priority":"P1|P2|P3","sentiment":"negative|neutral|positive"}`,
+{"intent":"information|reclamation|support|etat_reseau|conversation|inconnu","confidence":0.0,"theme":"ponctualité|information|propreté|sécurité|accessibilité|abonnement","priority":"P1|P2|P3","sentiment":"negative|neutral|positive"}`,
       },
       { role: "user", content: wrapUntrusted(state.query) },
     ],
     { maxTokens: 180, temperature: 0.1, timeoutMs: 8_000 }
   );
+
+  if (state.provider === "tram" && result?.intent === "etat_reseau") {
+    return {
+      ...lexical,
+      ...reset,
+      mobility: "incidents" as const,
+      intent: "support" as const,
+      confidence: 1,
+    };
+  }
 
   const intent =
     result?.intent === "reclamation"
@@ -698,6 +713,20 @@ async function support(state: AgentStateType) {
     };
   }
   const plan = await planSupport(state.query, Boolean(state.userId));
+  if (state.provider === "tram" && plan.tool === "line_status") {
+    const answer = await respondToMobility(
+      "incidents",
+      state.query,
+      state.locale,
+      state.journeyContext
+    );
+    return {
+      reply: answer.reply,
+      sources: [],
+      mobility: "incidents" as const,
+      journeyContext: answer.context,
+    };
+  }
   const execute = () =>
     executeSupport(plan, state.userId ?? null, state.locale);
   const outcome =
@@ -761,9 +790,24 @@ async function buildGraph() {
       observe("agent", "supervisor", () => supervisor(state))
     )
     .addNode("knowledge", (state) =>
-      observe("agent", "knowledge", () => knowledge(state), {
-        parent: "supervisor",
-      })
+      observe(
+        "agent",
+        "knowledge",
+        async () => {
+          const answer = await knowledge(state);
+          if (state.provider !== "tram") return answer;
+          const notice = await relevantIncidentNotice(
+            state.query,
+            state.locale
+          );
+          return notice
+            ? { ...answer, reply: [answer.reply, notice].join("\n\n") }
+            : answer;
+        },
+        {
+          parent: "supervisor",
+        }
+      )
     )
     .addNode("complaint", (state) =>
       observe("agent", "complaint", () => complaint(state), {

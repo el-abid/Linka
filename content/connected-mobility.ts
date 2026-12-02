@@ -2,9 +2,9 @@ import type { Locale } from "./dictionary";
 
 const labels = {
   unavailable: [
-    "Les données de circulation CasaMove sont indisponibles. Réessayez dans un instant.",
+    "Les données de circulation CasaMove sont indisponibles. Je ne peux pas vérifier l’état actuel du réseau. Réessayez dans un instant.",
     "بيانات السير غير متاحة حاليًا في CasaMove. حاول مجددًا بعد قليل.",
-    "CasaMove service information is unavailable. Try again shortly.",
+    "CasaMove service information is unavailable. I cannot verify current conditions. Try again shortly.",
   ],
   noIncidents: [
     "Aucune perturbation publique correspondante n’est enregistrée dans CasaMove. Le trafic réel n’est pas vérifié par CasaMove.",
@@ -16,11 +16,16 @@ const labels = {
     "لا يوجد اضطراب عام يطابق هذا الرقم.",
     "No public incident matches that reference.",
   ],
+  unknownLine: [
+    "La ligne demandée ne figure pas dans le réseau suivi par la tour de contrôle CasaMove.",
+    "الخط المطلوب غير موجود في الشبكة التي يتابعها مركز مراقبة CasaMove.",
+    "The requested line is outside the network monitored by the CasaMove Control Tower.",
+  ],
   simulation: ["Simulation CasaMove", "محاكاة CasaMove", "CasaMove simulation"],
-  legacy: [
-    "Message voyageur publié dans CasaMove",
-    "رسالة للمسافرين منشورة في CasaMove",
-    "Passenger bulletin published in CasaMove",
+  detour: [
+    "L’itinéraire proposé évite la fermeture enregistrée.",
+    "المسار المقترح يتجنب الإغلاق المسجل.",
+    "The suggested route avoids the recorded closure.",
   ],
   denied: [
     "Je peux consulter les perturbations et proposer un trajet. Toute modification d’un incident exige une action autorisée dans la tour de contrôle.",

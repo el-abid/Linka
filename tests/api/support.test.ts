@@ -59,7 +59,7 @@ describe("agent Support", () => {
     expect(response.reply.toLowerCase()).toContain("connectez-vous");
   });
 
-  it("lit une perturbation active", async () => {
+  it("utilise le registre des incidents pour le statut courant même si un bulletin existe", async () => {
     const admin = await login(ADMIN_EMAIL, ADMIN_PASSWORD);
     const signal = await api("/api/signals", {
       method: "POST",
@@ -69,8 +69,8 @@ describe("agent Support", () => {
     expect(signal.status).toBe(200);
 
     const response = await chat("La ligne 1 est-elle perturbée ?");
-    expect(response.reply).toContain("Casa Port");
-    expect(response.reply.toLowerCase()).toContain("perturbation");
+    expect(response.reply).toContain("Aucune perturbation publique");
+    expect(response.reply).not.toContain("Casa Port");
   });
 
   it("réutilise un dossier identique récent", async () => {
