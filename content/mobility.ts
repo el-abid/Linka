@@ -12,7 +12,7 @@ const labels = {
   space: ["Mon espace", "حسابي", "My space"],
   help: ["Assistance", "المساعدة", "Help"],
   hero: [
-    "Casablanca, à portée de station.",
+    "Casablanca, à portée de station.",
     "الدار البيضاء، على بُعد محطة.",
     "Casablanca, one stop closer.",
   ],

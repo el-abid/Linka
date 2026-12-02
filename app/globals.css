@@ -182,6 +182,12 @@ section {
   flex: 0 0 auto;
 }
 
+.casamove-logo {
+  width: auto;
+  height: 40px;
+  max-width: none;
+}
+
 .brand__mark {
   width: 30px;
   height: 30px;
@@ -1349,6 +1355,11 @@ h1 {
   font-size: 12px;
   font-weight: 800;
   flex: 0 0 auto;
+}
+
+.chat__avatar:has(.chat__mark) {
+  border-radius: 10px;
+  background: none;
 }
 
 .chat__title {

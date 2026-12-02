@@ -2,6 +2,7 @@ import "@/components/portal/portal.css";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { LinkaArch } from "@/components/brand/LinkaLogo";
 import { PortalFooter } from "@/components/portal/PortalFooter";
 import { PortalHeader } from "@/components/portal/PortalHeader";
 import { ProviderCard } from "@/components/portal/ProviderCard";
@@ -45,25 +46,51 @@ export default async function PortalPage({
         signedIn={Boolean(user)}
         languageLabel={dict.a11y.language}
       />
-      <main id="main-content" className="portal">
-        <section className="portal-container portal-hero">
-          <span className="portal-kicker">{portalText(locale, "kicker")}</span>
-          <h1>{portalText(locale, "title")}</h1>
-          <p>{portalText(locale, "subtitle")}</p>
+      <main id="main-content" className="portal portal-theme">
+        <section className="portal-hero">
+          <div className="portal-container portal-hero__inner">
+            <div className="portal-hero__text">
+              <span className="portal-kicker">
+                {portalText(locale, "kicker")}
+              </span>
+              <h1>{portalText(locale, "title")}</h1>
+              <p>{portalText(locale, "subtitle")}</p>
+              <a className="portal-hero__cta" href="#modes">
+                {portalText(locale, "explore")}
+              </a>
+            </div>
+            <LinkaArch className="portal-hero__arch" />
+          </div>
         </section>
 
-        <section className="portal-container portal-grid" aria-label="Modes de transport">
-          {providers.map((provider, index) => (
-            <ProviderCard
-              key={provider.id}
-              provider={provider}
-              locale={locale}
-              delay={index * 60}
-            />
+        <div className="portal-container portal-modes" id="modes">
+          {(["live", "soon"] as const).map((status) => (
+            <section key={status} aria-labelledby={`modes-${status}`}>
+              <h2
+                id={`modes-${status}`}
+                className={status === "live" ? "sr-only" : undefined}
+              >
+                {portalText(locale, status)}
+              </h2>
+              <div className={`portal-grid portal-grid--${status}`}>
+                {providers
+                  .filter((provider) => provider.status === status)
+                  .map((provider, index) => (
+                    <ProviderCard
+                      key={provider.id}
+                      provider={provider}
+                      locale={locale}
+                      delay={index * 40}
+                    />
+                  ))}
+              </div>
+            </section>
           ))}
-        </section>
+        </div>
       </main>
-      <ChatWidget dict={dict} locale={locale} general />
+      <div className="portal-theme">
+        <ChatWidget dict={dict} locale={locale} general />
+      </div>
       <PortalFooter locale={locale} />
     </>
   );
