@@ -25,7 +25,6 @@ export function AdminShell({
   return (
     <div className="adm">
       <aside className="adm-rail">
-        <div className="adm-rail__mark">CM</div>
         <nav className="adm-rail__nav" aria-label="Navigation console">
           <Link
             className="adm-rail__item"
@@ -189,6 +188,13 @@ export function AdminShell({
 
       <div className="adm-main">
         <header className="adm-top">
+          <img
+            className="adm-top__logo"
+            src="/brand/linka-logo.png"
+            width={649}
+            height={236}
+            alt="Linka"
+          />
           <div>
             <h1>Console agents</h1>
             <p>Service client CasaMove · supervision des dossiers</p>
