@@ -60,6 +60,18 @@ const AgentState = Annotation.Root({
     reducer: (_current, next) => next,
     default: () => null,
   }),
+  channel: Annotation<"chat" | "email">({
+    reducer: (_current, next) => next,
+    default: () => "chat",
+  }),
+  requesterEmail: Annotation<string | null>({
+    reducer: (_current, next) => next,
+    default: () => null,
+  }),
+  externalThreadId: Annotation<string | null>({
+    reducer: (_current, next) => next,
+    default: () => null,
+  }),
   intentHint: Annotation<"complaint" | null>({
     reducer: (_current, next) => next,
     default: () => null,
@@ -596,7 +608,7 @@ function hasComplaintDetails(query: string): boolean {
 }
 
 async function complaint(state: AgentStateType) {
-  if (!state.userId) {
+  if (!state.userId && state.channel !== "email") {
     return {
       reply: texts.signIn[state.locale],
       sources: [],
@@ -626,6 +638,9 @@ async function complaint(state: AgentStateType) {
       query: state.query,
       draft: draft.replace(provisionalNumber, "à confirmer"),
       userId: state.userId ?? null,
+      channel: state.channel,
+      requesterEmail: state.requesterEmail,
+      externalThreadId: state.externalThreadId,
     })
   );
 

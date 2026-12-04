@@ -149,7 +149,7 @@ export function extractRoute(
   return null;
 }
 
-function detectProvider(message: string): ProviderId | null {
+export function detectProvider(message: string): ProviderId | null {
   const text = message.toLowerCase();
   if (/(tram|tramway|casamove|\bt[1-4]\b|bw[12])/.test(text)) return "tram";
   if (/(bus|casabus|alsa|aerobus|\bl\d{3}\b)/.test(text)) return "bus";

@@ -6,6 +6,17 @@ import {
   resolveTicket,
 } from "@/lib/agent/tickets";
 import { getCurrentUser, isAdmin } from "@/lib/auth/session";
+import { deliverTicketEmail } from "@/lib/agent/email/deliver";
+
+function closureText(number: string, locale: string): string {
+  if (locale === "ar") {
+    return `تم إغلاق ملفك ${number}. شكراً لثقتك في كازاموف.`;
+  }
+  if (locale === "en") {
+    return `Your case ${number} is now closed. Thank you for choosing CasaMove.`;
+  }
+  return `Votre dossier ${number} est clôturé. Merci de votre confiance.`;
+}
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -57,8 +68,17 @@ export async function POST(
     detail: "Clôture confirmée avec l'usager",
   });
 
+  const closed = await getTicket(id);
+  const email = closed
+    ? await deliverTicketEmail(
+        closed,
+        closureText(closed.number, closed.locale)
+      ).catch(() => null)
+    : null;
+
   return Response.json({
-    ticket: await getTicket(id),
+    ticket: closed,
     messages: await listTicketMessages(id),
+    email,
   });
 }

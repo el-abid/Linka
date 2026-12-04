@@ -45,6 +45,7 @@ Application Next.js 16 unique, sans service Python : site public FR/AR/EN, chat 
 - `components/` ne parle jamais à Postgres, `lib/` porte la logique métier sans React, `content/dictionary.ts`, `content/site.ts`, `content/portal.ts`, `content/alsa.ts` et `content/providers.ts` ne dépendent d'aucun autre dossier applicatif.
 - `lib/db.ts` : pool et migrations. `lib/agent/graph.ts` : graphe LangGraph (superviseur, knowledge, complaint, HITL). `lib/agent/corpus.ts` : source de vérité des fiches RAG.
 - Réclamation : `interrupt()` suspend le graphe, `POST /api/tickets/[id]/decision` reprend avec `Command({ resume })` sur le même `thread_id`.
+- Réclamations email : canal Gmail via Composio MCP, `lib/agent/email/*`, `POST /api/email/sync`. Même graphe et même HITL que le chat, avec `channel=email`, `requester_email` et `external_thread_id` sur `tickets`. L’accusé de réception part automatiquement, jamais le brouillon. Voir `docs/email.md`.
 - Pas de base vectorielle : embeddings précalculés dans `lib/agent/embeddings.json`, inclus dans le build standalone via `next.config.mjs`.
 - Données ALSA : audit et endpoints dans `docs/research/alsa-data-audit.md`. L'API `api.alsaalbaida.ma` et les GTFS Azure sont publiques, pas besoin de scraper le HTML.
 - `docs/` est un projet npm séparé (génération PDF, dépendances propres) exclu de `tsconfig`. Ne pas y ajouter de code applicatif.

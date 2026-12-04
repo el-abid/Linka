@@ -13,10 +13,8 @@ import {
   setTicketDraft,
 } from "@/lib/agent/tickets";
 import { getCurrentUser, isAdmin } from "@/lib/auth/session";
-import {
-  MAX_COMMENT_LENGTH,
-  MAX_DRAFT_LENGTH,
-} from "@/lib/security/input";
+import { deliverTicketEmail } from "@/lib/agent/email/deliver";
+import { MAX_COMMENT_LENGTH, MAX_DRAFT_LENGTH } from "@/lib/security/input";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -96,6 +94,7 @@ export async function POST(
     detail: comment,
   });
 
+  let email = null;
   if (action === "approve") {
     const current = await getTicket(id);
     if (current) {
@@ -105,6 +104,9 @@ export async function POST(
         body: current.draft,
         authorEmail: user.email,
       });
+      email = await deliverTicketEmail(current, current.draft).catch(
+        () => null
+      );
     }
   }
 
@@ -113,5 +115,6 @@ export async function POST(
     decisions: await listDecisions(id),
     events: await listTicketEvents(id),
     messages: await listTicketMessages(id),
+    email,
   });
 }

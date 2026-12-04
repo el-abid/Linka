@@ -6,6 +6,7 @@ import {
   listTicketMessages,
   recordTicketEvent,
 } from "@/lib/agent/tickets";
+import { deliverTicketEmail } from "@/lib/agent/email/deliver";
 import type { Ticket } from "@/lib/agent/types";
 import { getCurrentUser, isAdmin } from "@/lib/auth/session";
 
@@ -72,6 +73,8 @@ export async function POST(
     authorEmail: user.email,
   });
 
+  const email = await deliverTicketEmail(ticket, text).catch(() => null);
+
   await recordTicketEvent({
     ticketNumber: id,
     event: "agent_replied",
@@ -83,5 +86,6 @@ export async function POST(
   return Response.json({
     ticket: await getTicket(id),
     messages: await listTicketMessages(id),
+    email,
   });
 }

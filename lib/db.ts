@@ -179,6 +179,19 @@ async function migrate() {
     ALTER TABLE tickets
       ADD COLUMN IF NOT EXISTS csat_at timestamptz;
 
+    ALTER TABLE tickets
+      ADD COLUMN IF NOT EXISTS channel text NOT NULL DEFAULT 'chat';
+
+    ALTER TABLE tickets
+      ADD COLUMN IF NOT EXISTS requester_email text;
+
+    ALTER TABLE tickets
+      ADD COLUMN IF NOT EXISTS external_thread_id text;
+
+    CREATE UNIQUE INDEX IF NOT EXISTS tickets_external_thread_idx
+      ON tickets (channel, external_thread_id)
+      WHERE external_thread_id IS NOT NULL;
+
     UPDATE tickets
     SET status = 'resolved',
         resolved_at = COALESCE(resolved_at, created_at)
@@ -202,6 +215,32 @@ async function migrate() {
 
     CREATE INDEX IF NOT EXISTS ticket_messages_ticket_idx
       ON ticket_messages (ticket_number, created_at ASC);
+
+    ALTER TABLE ticket_messages
+      ADD COLUMN IF NOT EXISTS external_id text;
+
+    CREATE UNIQUE INDEX IF NOT EXISTS ticket_messages_external_idx
+      ON ticket_messages (external_id)
+      WHERE external_id IS NOT NULL;
+
+    CREATE TABLE IF NOT EXISTS email_outbox (
+      id                  serial PRIMARY KEY,
+      ticket_number       text NOT NULL REFERENCES tickets(number) ON DELETE CASCADE,
+      gmail_thread_id     text,
+      recipient_email     text NOT NULL,
+      subject             text NOT NULL DEFAULT '',
+      body                text NOT NULL,
+      dedupe_key          text NOT NULL UNIQUE,
+      status              text NOT NULL DEFAULT 'pending',
+      attempts            integer NOT NULL DEFAULT 0,
+      last_error          text,
+      external_message_id text,
+      created_at          timestamptz NOT NULL DEFAULT now(),
+      sent_at             timestamptz
+    );
+
+    CREATE INDEX IF NOT EXISTS email_outbox_status_idx
+      ON email_outbox (status, created_at ASC);
 
     CREATE TABLE IF NOT EXISTS ticket_events (
       id            serial PRIMARY KEY,

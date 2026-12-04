@@ -36,6 +36,9 @@ type TicketRow = {
   sla_deadline: Date;
   resolved_at: Date | null;
   csat_score: number | null;
+  channel?: string | null;
+  requester_email?: string | null;
+  external_thread_id?: string | null;
   last_message_role?: "user" | "agent" | "system" | null;
   last_message_at?: Date | null;
 };
@@ -63,6 +66,9 @@ function mapRow(row: TicketRow): Ticket {
     lastMessageAt: row.last_message_at
       ? row.last_message_at.toISOString()
       : row.created_at.toISOString(),
+    channel: row.channel ?? "chat",
+    requesterEmail: row.requester_email ?? null,
+    externalThreadId: row.external_thread_id ?? null,
   };
 }
 
@@ -77,8 +83,21 @@ export async function createTicket(input: {
   query: string;
   draft: string;
   userId?: number | null;
+  channel?: "chat" | "email";
+  requesterEmail?: string | null;
+  externalThreadId?: string | null;
 }): Promise<Ticket> {
   await ensureDb();
+
+  if (input.externalThreadId) {
+    const { rows: existing } = await pool.query<TicketRow>(
+      `SELECT * FROM tickets
+       WHERE channel = $1 AND external_thread_id = $2
+       LIMIT 1`,
+      [input.channel ?? "chat", input.externalThreadId]
+    );
+    if (existing[0]) return mapRow(existing[0]);
+  }
 
   if (input.userId) {
     const { rows: recent } = await pool.query<TicketRow>(
@@ -99,12 +118,12 @@ export async function createTicket(input: {
 
   const { rows } = await pool.query<TicketRow>(
     `INSERT INTO tickets
-       (number, priority, theme, sentiment, line, locale, thread_id, user_query, draft, sla_deadline, user_id, provider)
+       (number, priority, theme, sentiment, line, locale, thread_id, user_query, draft, sla_deadline, user_id, provider, channel, requester_email, external_thread_id)
      VALUES (
        format('CM-%s-%s', $1::int, lpad(nextval('ticket_number_seq')::text, 6, '0')),
        $2, $3, $4, $5, $6, $7, $8, $9,
        now() + ($10::int * interval '1 hour'),
-       $11, $12
+       $11, $12, $13, $14, $15
      )
      RETURNING *`,
     [
@@ -120,6 +139,9 @@ export async function createTicket(input: {
       SLA_HOURS[input.priority],
       input.userId ?? null,
       input.provider ?? "tram",
+      input.channel ?? "chat",
+      input.requesterEmail ?? null,
+      input.externalThreadId ?? null,
     ]
   );
 
@@ -376,6 +398,7 @@ type MessageRow = {
   role: "user" | "agent" | "system";
   body: string;
   author_email: string;
+  external_id?: string | null;
   created_at: Date;
 };
 
@@ -386,8 +409,52 @@ function mapMessage(row: MessageRow): TicketMessage {
     role: row.role,
     body: row.body,
     authorEmail: row.author_email,
+    externalId: row.external_id ?? null,
     createdAt: row.created_at.toISOString(),
   };
+}
+
+export async function findTicketByExternalThread(
+  channel: string,
+  threadId: string
+): Promise<Ticket | undefined> {
+  await ensureDb();
+  const { rows } = await pool.query<TicketRow>(
+    `SELECT * FROM tickets
+     WHERE channel = $1 AND external_thread_id = $2
+     LIMIT 1`,
+    [channel, threadId]
+  );
+  return rows[0] ? mapRow(rows[0]) : undefined;
+}
+
+export async function ticketMessageExists(
+  externalId: string
+): Promise<boolean> {
+  await ensureDb();
+  const { rows } = await pool.query(
+    `SELECT 1 FROM ticket_messages WHERE external_id = $1 LIMIT 1`,
+    [externalId]
+  );
+  return rows.length > 0;
+}
+
+export async function attachInboundMessageId(
+  ticketNumber: string,
+  externalId: string
+): Promise<void> {
+  await ensureDb();
+  await pool.query(
+    `UPDATE ticket_messages
+     SET external_id = $2
+     WHERE id = (
+       SELECT id FROM ticket_messages
+       WHERE ticket_number = $1 AND role = 'user' AND external_id IS NULL
+       ORDER BY id ASC
+       LIMIT 1
+     )`,
+    [ticketNumber, externalId]
+  );
 }
 
 export async function addTicketMessage(input: {
@@ -395,15 +462,30 @@ export async function addTicketMessage(input: {
   role: "user" | "agent" | "system";
   body: string;
   authorEmail?: string;
+  externalId?: string | null;
 }): Promise<TicketMessage> {
   await ensureDb();
 
+  if (input.externalId) {
+    const { rows: existing } = await pool.query<MessageRow>(
+      `SELECT * FROM ticket_messages WHERE external_id = $1 LIMIT 1`,
+      [input.externalId]
+    );
+    if (existing[0]) return mapMessage(existing[0]);
+  }
+
   const { rows } = await pool.query<MessageRow>(
     `INSERT INTO ticket_messages
-       (ticket_number, role, body, author_email)
-     VALUES ($1, $2, $3, $4)
+       (ticket_number, role, body, author_email, external_id)
+     VALUES ($1, $2, $3, $4, $5)
      RETURNING *`,
-    [input.ticketNumber, input.role, input.body, input.authorEmail ?? ""]
+    [
+      input.ticketNumber,
+      input.role,
+      input.body,
+      input.authorEmail ?? "",
+      input.externalId ?? null,
+    ]
   );
 
   return mapMessage(rows[0]);

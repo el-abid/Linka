@@ -18,6 +18,8 @@ export function AdminQueuePanel({
   page,
   pageCount,
   onPageChange,
+  onSyncEmail,
+  syncing,
 }: {
   tickets: Ticket[];
   sorted: Ticket[];
@@ -34,6 +36,8 @@ export function AdminQueuePanel({
   page: number;
   pageCount: number;
   onPageChange: (page: number) => void;
+  onSyncEmail: () => void;
+  syncing: boolean;
 }) {
   const currentPage = Math.min(page, pageCount);
 
@@ -41,9 +45,19 @@ export function AdminQueuePanel({
     <section className="adm-panel adm-queue">
       <header className="adm-panel__head">
         <b>File d&apos;attente</b>
-        <span>
-          {sorted.length} / {tickets.length} dossier(s)
-        </span>
+        <div className="adm-queue__actions">
+          <span>
+            {sorted.length} / {tickets.length} dossier(s)
+          </span>
+          <button
+            type="button"
+            className="adm-btn adm-btn--ghost"
+            onClick={onSyncEmail}
+            disabled={syncing}
+          >
+            {syncing ? "Synchronisation…" : "Sync Gmail"}
+          </button>
+        </div>
       </header>
 
       {awaitingAgent > 0 ? (
@@ -153,6 +167,14 @@ export function AdminQueuePanel({
                 <span className={`adm-status adm-status--${ticket.status}`}>
                   {STATUS_LABELS[ticket.status]}
                 </span>
+                {ticket.channel === "email" ? (
+                  <span
+                    className="adm-channel"
+                    title={ticket.requesterEmail ?? "Réclamation par email"}
+                  >
+                    Email
+                  </span>
+                ) : null}
                 {ticket.lastMessageRole === "user" ? (
                   <i
                     className="adm-unread-dot"
@@ -162,7 +184,9 @@ export function AdminQueuePanel({
               </div>
               <b>{ticket.theme}</b>
               <div className="adm-qitem__meta">
-                <span className={`adm-provider adm-provider--${ticket.provider}`}>
+                <span
+                  className={`adm-provider adm-provider--${ticket.provider}`}
+                >
                   {PROVIDER_LABELS[ticket.provider]}
                 </span>
                 <span>·</span>

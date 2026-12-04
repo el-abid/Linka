@@ -38,6 +38,11 @@ const nextConfig = {
   output: "standalone",
   poweredByHeader: false,
   allowedDevOrigins: ["127.0.0.1"],
+  serverExternalPackages: [
+    "@composio/core",
+    "@langchain/mcp-adapters",
+    "@modelcontextprotocol/sdk",
+  ],
   outputFileTracingIncludes: {
     "/*": ["./lib/agent/embeddings.json"],
   },

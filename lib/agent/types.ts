@@ -36,6 +36,9 @@ export type Ticket = {
   csatScore: number | null;
   lastMessageRole: "user" | "agent" | "system" | null;
   lastMessageAt: string | null;
+  channel?: string;
+  requesterEmail?: string | null;
+  externalThreadId?: string | null;
 };
 
 export type TicketMessage = {
@@ -44,6 +47,7 @@ export type TicketMessage = {
   role: "user" | "agent" | "system";
   body: string;
   authorEmail: string;
+  externalId?: string | null;
   createdAt: string;
 };
 

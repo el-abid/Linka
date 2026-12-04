@@ -54,6 +54,7 @@ export function AdminConsole({ initialTickets }: { initialTickets: Ticket[] }) {
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
+  const [syncing, setSyncing] = useState(false);
   const [now, setNow] = useState(0);
   const [mounted, setMounted] = useState(false);
   const [tab, setTab] = useState<
@@ -93,7 +94,8 @@ export function AdminConsole({ initialTickets }: { initialTickets: Ticket[] }) {
       return (
         ticket.number.toLowerCase().includes(needle) ||
         ticket.theme.toLowerCase().includes(needle) ||
-        ticket.query.toLowerCase().includes(needle)
+        ticket.query.toLowerCase().includes(needle) ||
+        (ticket.requesterEmail ?? "").toLowerCase().includes(needle)
       );
     });
   }, [
@@ -377,6 +379,11 @@ export function AdminConsole({ initialTickets }: { initialTickets: Ticket[] }) {
         decisions?: TicketDecision[];
         events?: TicketEvent[];
         messages?: TicketMessage[];
+        email?: {
+          queued: number;
+          sent: number;
+          configured: boolean;
+        } | null;
         error?: string;
       };
 
@@ -395,7 +402,11 @@ export function AdminConsole({ initialTickets }: { initialTickets: Ticket[] }) {
       setComment("");
       setNotice(
         action === "approve"
-          ? `Dossier ${selected.number} publié. La discussion reste ouverte.`
+          ? selected.channel === "email" && data.email
+            ? data.email.sent > 0
+              ? `Dossier ${selected.number} publié. Réponse envoyée par email.`
+              : `Dossier ${selected.number} publié. Réponse email en attente de synchronisation.`
+            : `Dossier ${selected.number} publié. La discussion reste ouverte.`
           : `Dossier ${selected.number} escaladé au superviseur.`
       );
       await refresh();
@@ -403,6 +414,50 @@ export function AdminConsole({ initialTickets }: { initialTickets: Ticket[] }) {
       setNotice("Action impossible. Le dossier a peut-être déjà été traité.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function syncEmail() {
+    if (syncing) return;
+    setSyncing(true);
+    setNotice("");
+
+    try {
+      const response = await fetch("/api/email/sync", { method: "POST" });
+      const data = (await response.json()) as {
+        configured?: boolean;
+        imported?: number;
+        sent?: number;
+        failed?: number;
+        locked?: boolean;
+        errors?: string[];
+        error?: string;
+      };
+
+      if (data.locked) {
+        setNotice("Synchronisation Gmail déjà en cours.");
+        return;
+      }
+      if (!response.ok) throw new Error(data.error ?? "sync_failed");
+      if (!data.configured) {
+        setNotice(
+          "Gmail non configuré : renseignez COMPOSIO_API_KEY et COMPOSIO_USER_ID."
+        );
+        return;
+      }
+
+      setNotice(
+        `Gmail : ${data.imported ?? 0} message(s), ${data.sent ?? 0} réponse(s), ${
+          data.failed ?? 0
+        } erreur(s).`
+      );
+      await refresh();
+    } catch {
+      setNotice(
+        "Synchronisation Gmail impossible. Vérifiez la connexion Composio."
+      );
+    } finally {
+      setSyncing(false);
     }
   }
 
@@ -425,6 +480,11 @@ export function AdminConsole({ initialTickets }: { initialTickets: Ticket[] }) {
       const data = (await response.json()) as {
         ticket?: Ticket;
         messages?: TicketMessage[];
+        email?: {
+          queued: number;
+          sent: number;
+          configured: boolean;
+        } | null;
         error?: string;
       };
 
@@ -439,7 +499,17 @@ export function AdminConsole({ initialTickets }: { initialTickets: Ticket[] }) {
         );
       }
       setReply("");
-      setNotice("Message envoyé à l'usager.");
+      if (selected.channel === "email" && data.email) {
+        setNotice(
+          data.email.sent > 0
+            ? "Message envoyé à l'usager par email."
+            : data.email.queued > 0
+              ? "Réponse email en attente de synchronisation Gmail."
+              : "Message enregistré. Email non envoyé."
+        );
+      } else {
+        setNotice("Message envoyé à l'usager.");
+      }
       await refresh();
     } catch {
       setNotice("Envoi impossible. Vérifiez le dossier.");
@@ -601,6 +671,8 @@ export function AdminConsole({ initialTickets }: { initialTickets: Ticket[] }) {
               page={page}
               pageCount={pageCount}
               onPageChange={goToPage}
+              onSyncEmail={syncEmail}
+              syncing={syncing}
             />
 
             <TicketDetailPanel

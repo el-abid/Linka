@@ -72,7 +72,9 @@ export function TicketDetailPanel({
                   >
                     {PROVIDER_LABELS[ticket.provider]}
                   </span>{" "}
-                  {ticket.theme} · canal chat · {ticket.locale.toUpperCase()}
+                  {ticket.theme} ·{" "}
+                  {ticket.channel === "email" ? "canal email" : "canal chat"} ·{" "}
+                  {ticket.locale.toUpperCase()}
                 </p>
               </div>
               <div className="adm-detail__badges">
@@ -110,6 +112,12 @@ export function TicketDetailPanel({
                 <span>Session</span>
                 <b className="adm-mono">{ticket.threadId.slice(0, 8)}…</b>
               </div>
+              {ticket.requesterEmail ? (
+                <div>
+                  <span>Expéditeur</span>
+                  <b>{ticket.requesterEmail}</b>
+                </div>
+              ) : null}
             </div>
 
             <div className="adm-assign">
@@ -189,7 +197,11 @@ export function TicketDetailPanel({
                   ) : null}
                 </>
               ) : (
-                <p className="adm-hint">Aucun compte rattaché à ce dossier.</p>
+                <p className="adm-hint">
+                  {ticket.requesterEmail
+                    ? `Réclamation reçue par email : ${ticket.requesterEmail}`
+                    : "Aucun compte rattaché à ce dossier."}
+                </p>
               )}
             </div>
 
@@ -227,6 +239,9 @@ export function TicketDetailPanel({
               <p className="adm-hint">
                 Le brouillon est généré par l&apos;agent Réclamation. La
                 décision humaine est journalisée avant publication.
+                {ticket.channel === "email"
+                  ? " Pour un dossier email, la réponse approuvée part dans le fil Gmail."
+                  : ""}
               </p>
             </div>
 
