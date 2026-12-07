@@ -29,8 +29,8 @@ export function AdminShell({
           <Link
             className="adm-rail__item"
             href="/admin/activity"
-            title="Centre d’activité des agents"
-            aria-label="Centre d’activité des agents"
+            title="Traces des agents"
+            aria-label="Traces des agents"
           >
             <svg
               width="20"

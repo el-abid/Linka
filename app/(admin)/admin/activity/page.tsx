@@ -1,6 +1,6 @@
 import { AgentActivity } from "@/components/admin/AgentActivity";
 
-export const metadata = { title: "Centre d’activité des agents · CasaMove" };
+export const metadata = { title: "Traces des agents · Linka" };
 
 export default async function AgentActivityPage({
   searchParams,

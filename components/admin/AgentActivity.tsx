@@ -279,36 +279,12 @@ export function AgentActivity({ initialId }: { initialId: string }) {
     if (draft.id.trim()) open(draft.id.trim());
   }
 
-  const metrics = overview?.metrics;
   const tools = [
     ...new Set([
       ...(overview?.directory.flatMap((agent) => agent.tools) ?? []),
       "add_ticket_message",
       "plan_intermodal",
     ]),
-  ];
-  const tiles = metrics && [
-    ["Agents configurés", overview.directory.length],
-    ["Exécutions", metrics.total],
-    ["Terminées", metrics.completed],
-    ["Échecs", metrics.failed],
-    ["En cours", metrics.running],
-    ["En attente", metrics.waiting],
-    ["Invocations d’agents", metrics.agents],
-    ["Appels d’outils", metrics.tools],
-    [
-      "Réussite des outils",
-      metrics.toolFinished
-        ? `${Math.round((100 * metrics.toolSuccess) / metrics.toolFinished)} %`
-        : "—",
-    ],
-    ["Durée moyenne", duration(metrics.averageMs)],
-    ["Médiane", duration(metrics.medianMs)],
-    ["95ᵉ percentile", duration(metrics.p95Ms)],
-    ["Replis", metrics.fallback],
-    ["Lectures incidents", metrics.incident],
-    ["Calculs d’itinéraire", metrics.routing],
-    ["Alertes traitées", metrics.proactive],
   ];
 
   return (
@@ -318,60 +294,17 @@ export function AgentActivity({ initialId }: { initialId: string }) {
           <Link href="/admin">Console agents</Link>
           <Link href="/admin/mobility">Tour de contrôle</Link>
         </nav>
-        <h1>Centre d’activité des agents</h1>
-        <p>Traces d’exécution CasaMove · actualisation toutes les 3 secondes</p>
+        <h1>Traces des agents</h1>
+        <p>
+          Chronologies et graphes d’exécution · actualisation toutes les 3
+          secondes
+        </p>
       </header>
       {error && (
         <p className="act-error" role="status">
           {error}
         </p>
       )}
-      <section className="act-section" id="apercu">
-        <h2>Vue d’ensemble</h2>
-        <p>
-          Indicateurs calculés sur les 150 dernières exécutions correspondant
-          aux filtres. Rétention maximale de 14 jours ou 1 200 exécutions.
-        </p>
-        {tiles ? (
-          <dl className="act-tiles">
-            {tiles.map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
-        ) : (
-          <p>Chargement des exécutions…</p>
-        )}
-        {metrics?.total === 0 && (
-          <p>Aucune exécution trouvée pour cette sélection.</p>
-        )}
-      </section>
-      <section className="act-section" id="annuaire">
-        <h2>Annuaire des agents</h2>
-        <div className="act-directory">
-          {overview?.directory.map((agent) => (
-            <article key={agent.id}>
-              <span>{agent.role}</span>
-              <h3>{displayName(agent.id)}</h3>
-              <p>{agent.description}</p>
-              <ul>
-                {agent.tools.map((tool) => (
-                  <li key={tool}>
-                    <code>{displayName(tool)}</code>
-                  </li>
-                ))}
-              </ul>
-              <p>
-                {agent.count} invocation{agent.count === 1 ? "" : "s"} ·{" "}
-                {duration(agent.averageMs)}
-              </p>
-              {agent.status && <Status status={agent.status} />}
-            </article>
-          ))}
-        </div>
-      </section>
       <section className="act-section" id="historique">
         <h2>Historique des exécutions</h2>
         <form className="act-filters" onSubmit={apply}>
