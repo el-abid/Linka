@@ -12,6 +12,7 @@ export type InboundEmail = {
   autoReply: string | null;
   precedence: string | null;
   listId: string | null;
+  listUnsubscribe?: string | null;
   messageId: string | null;
   attachments: string[];
 };

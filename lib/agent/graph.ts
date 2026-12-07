@@ -178,7 +178,10 @@ const texts = {
   },
 } as const;
 
-function classify(query: string): { intent: Intent; confidence: number } {
+export function classify(query: string): {
+  intent: Intent;
+  confidence: number;
+} {
   const q = normalize(query);
 
   const short = q.split(" ").length <= 6;

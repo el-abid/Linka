@@ -132,6 +132,27 @@ describe("synchronisation email", () => {
     expect(transport.read).toContain(incoming.id);
   });
 
+  it("n’ouvre pas de dossier pour un email marketing", async () => {
+    const incoming = message({
+      from: "news@example.com",
+      subject: "Finalisez la configuration de votre établissement",
+      body: "Bonjour, complétez votre fiche d’établissement Google pour attirer des clients. Ajoutez vos horaires, photos et adresse.",
+      id: `gmail-msg-marketing-${Date.now()}`,
+      threadId: `gmail-thread-marketing-${Date.now()}`,
+    });
+    const transport = new FakeTransport([incoming]);
+
+    const result = await runEmailSync({ transport });
+
+    expect(result.imported).toBe(0);
+    expect(result.skipped).toBe(1);
+    expect(result.details?.ignored[0]?.reason).toBe("not_complaint");
+    expect(transport.sent).toHaveLength(0);
+    expect(
+      await findTicketByExternalThread("email", incoming.threadId)
+    ).toBeUndefined();
+  });
+
   it("met une réponse en file et l’envoie sans doublon", async () => {
     const incoming = message();
     const transport = new FakeTransport([incoming]);

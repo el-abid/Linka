@@ -4,14 +4,32 @@ Le canal Gmail alimente le même pipeline que le chat : classification, priorit�
 
 ## Prérequis Composio
 
-1. Créer un compte Composio et une auth config Gmail.
-2. Utiliser les scopes `gmail.modify` et `userinfo.email`. `gmail.modify` suffit pour lire, marquer comme lu et répondre.
-3. Connecter `linka.reclamation@gmail.com` à cette auth config.
-4. Relever l’identifiant utilisateur Composio utilisé pour la connexion.
-5. Renseigner les variables :
+Il existe deux modes. Le mode consumer utilise la clé `ck_...` et le MCP Connect, avec le compte Gmail connecté dans « For You ». Le mode projet utilise une clé `ak_...` et une session Composio.
+
+### Mode consumer, recommandé pour le MVP
+
+1. Se connecter à `dashboard.composio.dev`.
+2. Ouvrir « For You » → « Sessions & API Key » et copier la clé consumer `ck_...`.
+3. Connecter `linka.reclamation@gmail.com` dans « For You » → « Apps ».
+4. Renseigner :
 
 ```text
-COMPOSIO_API_KEY=...
+COMPOSIO_CONSUMER_KEY=ck_...
+EMAIL_SELF_ADDRESS=linka.reclamation@gmail.com
+```
+
+Le worker appelle `connect.composio.dev/mcp` avec `x-consumer-api-key`, puis exécute les outils Gmail via `COMPOSIO_MULTI_EXECUTE_TOOL`. Le LLM ne voit jamais ces outils.
+
+### Mode projet
+
+1. Créer un projet Composio et une auth config Gmail.
+2. Utiliser les scopes `gmail.modify` et `userinfo.email`.
+3. Connecter `linka.reclamation@gmail.com` dans le projet.
+4. Relever l’identifiant utilisateur Composio.
+5. Renseigner :
+
+```text
+COMPOSIO_API_KEY=ak_...
 COMPOSIO_USER_ID=...
 EMAIL_SELF_ADDRESS=linka.reclamation@gmail.com
 EMAIL_AUTO_ACK=true
@@ -19,6 +37,8 @@ EMAIL_SYNC_SECRET=...
 ```
 
 Le worker crée une session `gmail` avec MCP activé, puis appelle uniquement quatre outils : `GMAIL_FETCH_EMAILS`, `GMAIL_ADD_LABEL_TO_EMAIL`, `GMAIL_REPLY_TO_THREAD` et `GMAIL_SEND_EMAIL`.
+
+Une clé `ck_...` placée dans `COMPOSIO_API_KEY` est automatiquement reconnue comme clé consumer. Une clé `ak_...` nécessite `COMPOSIO_USER_ID`.
 
 ## Fonctionnement
 
@@ -42,7 +62,8 @@ La synchronisation est protégée par un verrou PostgreSQL : deux appels simulta
 
 - Le LLM ne reçoit jamais les outils Gmail bruts. Il ne peut ni lire la boîte, ni changer le destinataire, ni supprimer un message.
 - Le destinataire est toujours l’adresse du ticket, jamais une adresse trouvée dans le corps.
-- Les messages `no-reply`, `Auto-Submitted`, `Precedence: bulk`, `List-Id` et les emails de la boîte elle-même sont ignorés.
+- Les messages `no-reply`, `Auto-Submitted`, `Precedence: bulk`, `List-Id`, `List-Unsubscribe` et les emails de la boîte elle-même sont ignorés.
+- Un email qui n’est pas classé comme réclamation est marqué lu et ignoré, sans ticket ni accusé de réception.
 - Les pièces jointes ne sont pas téléchargées. Une mention est ajoutée au ticket.
 - Le HTML est converti en texte avant stockage et affichage.
 - Les emails sont dédupliqués par identifiant Gmail.
@@ -55,7 +76,7 @@ La synchronisation est protégée par un verrou PostgreSQL : deux appels simulta
 - Pas de pièces jointes.
 - Un seul compte Gmail.
 - L’usager sans compte ne voit pas son dossier dans `/account`. L’admin le voit.
-- Les emails trop vagues ne créent pas de ticket : le graphe demande des détails, puis le message est marqué lu.
+- Les emails trop vagues ou hors réclamation ne créent pas de ticket : ils sont marqués lus et ignorés.
 
 ## Cron local
 
@@ -80,7 +101,7 @@ Les tests utilisent un transport en mémoire. Aucun appel Composio n’est néce
 
 | Symptôme | Cause probable |
 |---|---|
-| `configured: false` | `COMPOSIO_API_KEY` ou `COMPOSIO_USER_ID` absent |
+| `configured: false` | aucune clé consumer `ck_` ni clé projet `ak_` + user ID |
 | `gmail_fetch: ...` | compte Gmail non connecté ou scopes insuffisants |
 | `Outil MCP ... absent` | outils Gmail non exposés dans la session Composio |
 | `locked: true` | une synchronisation est déjà en cours |

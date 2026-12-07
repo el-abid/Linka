@@ -30,7 +30,7 @@ export async function runEmailSync(
     return {
       ...emptyResult(false),
       errors: [
-        "Composio non configuré : COMPOSIO_API_KEY et COMPOSIO_USER_ID absents.",
+        "Composio non configuré : ajoutez COMPOSIO_CONSUMER_KEY (ck_) ou COMPOSIO_API_KEY (ak_) + COMPOSIO_USER_ID.",
       ],
     };
   }

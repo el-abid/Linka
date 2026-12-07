@@ -427,6 +427,7 @@ export function AdminConsole({ initialTickets }: { initialTickets: Ticket[] }) {
       const data = (await response.json()) as {
         configured?: boolean;
         imported?: number;
+        skipped?: number;
         sent?: number;
         failed?: number;
         locked?: boolean;
@@ -441,15 +442,15 @@ export function AdminConsole({ initialTickets }: { initialTickets: Ticket[] }) {
       if (!response.ok) throw new Error(data.error ?? "sync_failed");
       if (!data.configured) {
         setNotice(
-          "Gmail non configuré : renseignez COMPOSIO_API_KEY et COMPOSIO_USER_ID."
+          "Gmail non configuré : renseignez COMPOSIO_CONSUMER_KEY (ck_) ou COMPOSIO_API_KEY (ak_) + COMPOSIO_USER_ID."
         );
         return;
       }
 
       setNotice(
-        `Gmail : ${data.imported ?? 0} message(s), ${data.sent ?? 0} réponse(s), ${
-          data.failed ?? 0
-        } erreur(s).`
+        `Gmail : ${data.imported ?? 0} message(s), ${data.skipped ?? 0} ignoré(s), ${
+          data.sent ?? 0
+        } réponse(s), ${data.failed ?? 0} erreur(s).`
       );
       await refresh();
     } catch {

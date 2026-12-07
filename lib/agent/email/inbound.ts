@@ -6,7 +6,7 @@ import type { Source, Ticket } from "@/lib/agent/types";
 import { assessPromptInjection } from "@/lib/security/prompt";
 import { detectProvider } from "@/lib/agent/general";
 import { recordAgentTrace } from "@/lib/agent/traces";
-import { getGraph } from "@/lib/agent/graph";
+import { classify, getGraph } from "@/lib/agent/graph";
 import {
   addTicketMessage,
   attachInboundMessageId,
@@ -168,6 +168,25 @@ export async function ingestEmail(
       await transport.markRead(email.id).catch(() => {});
     }
     return result;
+  }
+
+  const classification = classify(query);
+  if (classification.intent !== "complaint") {
+    const gateInjection = assessPromptInjection(query);
+    await transport.markRead(email.id).catch(() => {});
+    await trace({
+      threadId: email.threadId,
+      provider,
+      query,
+      intent: classification.intent,
+      route: "email_ignored",
+      reply: "",
+      durationMs: Date.now() - started,
+      requesterEmail: email.from,
+      injectionRisk: gateInjection.risk,
+      injectionSignals: gateInjection.signals,
+    });
+    return { ticketNumber: null, created: false, ignored: "not_complaint" };
   }
 
   const threadId = `email:${email.threadId}`;

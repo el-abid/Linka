@@ -112,6 +112,18 @@ describe("email Gmail", () => {
       ignoreReason(email({ from: "no-reply@example.com" }), "x@y.com")
     ).toBe("no_reply");
     expect(
+      ignoreReason(
+        email({ from: "googlecommunityteam-noreply@google.com" }),
+        "x@y.com"
+      )
+    ).toBe("no_reply");
+    expect(
+      ignoreReason(
+        email({ listUnsubscribe: "<mailto:unsubscribe@example.com>" }),
+        "x@y.com"
+      )
+    ).toBe("unsubscribe");
+    expect(
       ignoreReason(email({ autoSubmitted: "auto-replied" }), "x@y.com")
     ).toBe("auto_submitted");
     expect(ignoreReason(email({ precedence: "bulk" }), "x@y.com")).toBe("bulk");

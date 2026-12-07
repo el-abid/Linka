@@ -1,7 +1,20 @@
+export type ComposioMode = "consumer" | "project" | "none";
+
 export function emailConfig() {
+  const apiKey = process.env.COMPOSIO_API_KEY ?? "";
+  const consumerKey =
+    process.env.COMPOSIO_CONSUMER_KEY ??
+    (apiKey.startsWith("ck_") ? apiKey : "");
+  const projectKey =
+    process.env.COMPOSIO_PROJECT_API_KEY ??
+    (apiKey.startsWith("ak_") ? apiKey : "");
+
   return {
-    apiKey: process.env.COMPOSIO_API_KEY ?? "",
+    apiKey,
+    consumerKey,
+    projectKey,
     userId: process.env.COMPOSIO_USER_ID ?? "",
+    mcpUrl: process.env.COMPOSIO_MCP_URL ?? "https://connect.composio.dev/mcp",
     selfAddress: (
       process.env.EMAIL_SELF_ADDRESS ?? "linka.reclamation@gmail.com"
     ).toLowerCase(),
@@ -12,7 +25,18 @@ export function emailConfig() {
   };
 }
 
-export function emailConfigured(): boolean {
+export function composioMode(): ComposioMode {
   const config = emailConfig();
-  return Boolean(config.apiKey && config.userId);
+  const forced = process.env.COMPOSIO_MODE;
+  if (forced === "consumer" && config.consumerKey) return "consumer";
+  if (forced === "project" && config.projectKey && config.userId) {
+    return "project";
+  }
+  if (config.consumerKey) return "consumer";
+  if (config.projectKey && config.userId) return "project";
+  return "none";
+}
+
+export function emailConfigured(): boolean {
+  return composioMode() !== "none";
 }

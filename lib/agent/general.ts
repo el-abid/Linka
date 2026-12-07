@@ -157,7 +157,7 @@ export function detectProvider(message: string): ProviderId | null {
     return "train";
   if (/(avion|vol\b|aéroport|aeroport|royal air maroc|\bram\b|onda)/.test(text))
     return "air";
-  if (/(port\b|maritime|ferry|bateau|marsa)/.test(text)) return "port";
+  if (/(\bport\b|maritime|ferry|bateau|marsa)/.test(text)) return "port";
   if (/(sidi maarouf|hay hassani|moulay youssef)/.test(text)) return "bus";
   return null;
 }

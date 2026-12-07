@@ -199,6 +199,14 @@ export function ignoreReason(
   ) {
     return "no_reply";
   }
+  if (
+    /(^|[._-])(no-?reply|do-?not-?reply|mailer-daemon|postmaster|notifications?)([._-]|@)/i.test(
+      email.from
+    )
+  ) {
+    return "no_reply";
+  }
+  if (email.listUnsubscribe) return "unsubscribe";
   if (email.autoSubmitted && email.autoSubmitted.toLowerCase() !== "no") {
     return "auto_submitted";
   }
@@ -248,8 +256,11 @@ export function normalizeInboundMessages(result: unknown): InboundEmail[] {
         message.text,
         message.snippet
       ) || firstText(payloadText(payload));
+    const rawBody = /<[^>]+>/.test(bodyCandidate)
+      ? stripHtml(bodyCandidate)
+      : bodyCandidate;
 
-    const body = stripQuotedReply(bodyCandidate).slice(0, 6_000);
+    const body = stripQuotedReply(rawBody).slice(0, 6_000);
     const labels = Array.isArray(message.labelIds)
       ? message.labelIds.map((label) => text(label))
       : Array.isArray(message.labels)
@@ -275,6 +286,7 @@ export function normalizeInboundMessages(result: unknown): InboundEmail[] {
       autoReply: headers["x-autoreply"] ?? headers["x-autorespond"] ?? null,
       precedence: headers.precedence ?? null,
       listId: headers["list-id"] ?? null,
+      listUnsubscribe: headers["list-unsubscribe"] ?? null,
       messageId: headers["message-id"] ?? null,
       attachments: attachmentNames(payload),
     });
