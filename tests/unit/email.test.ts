@@ -105,6 +105,11 @@ describe("email Gmail", () => {
     expect(detectEmailLocale("أريد تقديم شكاية")).toBe("ar");
     expect(detectEmailLocale("Hello, my bus was late yesterday")).toBe("en");
     expect(detectEmailLocale("Bonjour, le tram est en retard")).toBe("fr");
+    expect(
+      detectEmailLocale(
+        "l'un de vos agents du tram m'a insulté car j'ai perdu ma carte tram, l'incident c'est fait aujourd'hui à 10 du matin dans le station Abdelmoumen."
+      )
+    ).toBe("fr");
   });
 
   it("ignore les messages automatiques et les expéditeurs système", () => {

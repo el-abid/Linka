@@ -23,6 +23,7 @@
     "test:unit": "vitest run tests/unit",
     "test:unit:offline": "vitest run --config vitest.offline.config.ts",
     "embeddings:build": "vitest run --config vitest.embeddings.config.ts",
+    "mail:worker": "node --env-file=.env.local scripts/email-worker.mjs",
     "test:smoke": "vitest run --config vitest.smoke.config.ts",
     "tickets:reclassify": "node scripts/reclassify-tickets.ts",
     "tickets:lines": "node scripts/backfill-lines.ts",

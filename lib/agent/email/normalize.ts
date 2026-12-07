@@ -175,11 +175,15 @@ export function stripQuotedReply(value: string): string {
 export function detectEmailLocale(value: string): Locale {
   if (/[\u0600-\u06ff]/.test(value)) return "ar";
   const textValue = value.toLowerCase();
+  const french =
+    textValue.match(
+      /\b(bonjour|bonsoir|salut|je|j'ai|vous|nous|notre|votre|le|la|les|un|une|des|est|sont|merci|cordialement|réclamation|reclamation|plainte|tramway|station|ligne|arrêt|arret|chauffeur|conducteur|aujourd'hui|hier|demain|perdu|carte|incident|agression|insulte|procédure|procedure|problème|probleme)\b/g
+    )?.length ?? 0;
   const english =
     textValue.match(
-      /\b(the|this|that|my|your|please|hello|dear|complaint|bus|tram|train|station|line|refund|driver|stop|yesterday|morning)\b/g
+      /\b(the|this|that|my|your|please|hello|dear|complaint|refund|driver|stop|yesterday|morning|i|you|we|is|are|was|were|have|has|had|would|could|should|thanks|regards)\b/g
     )?.length ?? 0;
-  return english >= 2 ? "en" : "fr";
+  return english > french + 1 ? "en" : "fr";
 }
 
 export function isValidEmail(value: string): boolean {
