@@ -6,9 +6,12 @@ import "@/components/admin/admin.css";
 import "@/components/admin/developer.css";
 import "@/components/admin/monitoring.css";
 import "@/components/admin/security.css";
+import "@/components/portal/portal.css";
+import "@/components/providers/tram-theme.css";
+import "@/components/admin/admin-theme.css";
 
 export const metadata: Metadata = {
-  title: "Console agents · CasaMove",
+  title: "Console agents · Linka",
   robots: { index: false, follow: false },
 };
 
@@ -21,7 +24,7 @@ export default async function AdminLayout({
 
   return (
     <html lang="fr">
-      <body>{children}</body>
+      <body className="portal-theme tram-theme admin-theme">{children}</body>
     </html>
   );
 }
