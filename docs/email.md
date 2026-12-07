@@ -72,11 +72,21 @@ La synchronisation est protégée par un verrou PostgreSQL : deux appels simulta
 
 ## Limites de la v1
 
-- Synchronisation par bouton ou cron, pas de push Gmail Pub/Sub.
+- Synchronisation par bouton, worker local ou cron, pas de push Gmail Pub/Sub.
 - Pas de pièces jointes.
 - Un seul compte Gmail.
 - L’usager sans compte ne voit pas son dossier dans `/account`. L’admin le voit.
 - Les emails trop vagues ou hors réclamation ne créent pas de ticket : ils sont marqués lus et ignorés.
+
+## Worker local
+
+Le worker appelle `/api/email/sync` à intervalle régulier. Il lit `EMAIL_SYNC_SECRET` dans `.env.local` et utilise `EMAIL_SYNC_INTERVAL_SECONDS` (60 par défaut).
+
+```powershell
+npm run mail:worker
+```
+
+L’accusé de réception et le ticket sont créés dans la minute qui suit l’email. Laisser ce processus tourner pendant la démonstration.
 
 ## Cron local
 
