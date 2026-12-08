@@ -10,7 +10,7 @@ Pour seeder la base Render, ouvrir sa page **Connect** dans le dashboard et copi
 
 ## Prérequis
 
-- Compte Render connecté à GitHub.
+- Compte Render connecté à GitHub, avec une carte bancaire pour vérifier l’identité (autorisation temporaire de 1 $US, non débitée).
 - Compte GitHub avec accès aux secrets du dépôt.
 - Clé `COMPOSIO_CONSUMER_KEY` et clé `NVIDIA_API_KEY`.
 

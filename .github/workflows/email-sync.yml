@@ -24,8 +24,8 @@ jobs:
           SYNC_SECRET: ${{ secrets.EMAIL_SYNC_SECRET }}
         run: |
           if [ -z "$APP_URL" ] || [ -z "$SYNC_SECRET" ]; then
-            echo "Secrets RENDER_APP_URL ou EMAIL_SYNC_SECRET absents."
-            exit 1
+            echo "Secrets RENDER_APP_URL ou EMAIL_SYNC_SECRET absents, sync ignorée."
+            exit 0
           fi
 
           code=$(curl -sS -o response.json -w "%{http_code}" \
