@@ -16,6 +16,8 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: HOSTNAME
+        value: 0.0.0.0
       - key: COOKIE_SECURE
         value: "true"
       - key: LLM_ENABLED

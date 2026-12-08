@@ -13,12 +13,15 @@
 
 ## 2. Image applicative
 
-`Dockerfile` contient quatre étapes :
+`Dockerfile` contient cinq étapes :
 
 1. `base` : Node 24 Bookworm slim, télémétrie Next désactivée.
 2. `deps` : `npm ci` avec cache npm.
 3. `builder` : `npm run build`, sortie `standalone`.
-4. `runner` : serveur seul, utilisateur non-root `nextjs`, healthcheck intégré.
+4. `tools` : dépendances, scripts et code DB pour le seed.
+5. `runner` : serveur seul, utilisateur non-root `nextjs`, healthcheck intégré.
+
+`runner` est déclarée en dernier pour que `docker build` sans `--target` construise l’image applicative, notamment sur Render.
 
 Le runtime copie `.next/standalone`, `.next/static`, `lib/agent/embeddings.json` et `scripts/email-worker.mjs`. Les 54 vecteurs sont donc disponibles même si le tracing de Next oublie le fichier JSON.
 

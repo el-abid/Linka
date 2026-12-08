@@ -14,6 +14,16 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build
 
+FROM base AS tools
+ENV NODE_ENV=development
+COPY --from=deps /app/node_modules ./node_modules
+COPY package.json package-lock.json ./
+COPY scripts ./scripts
+COPY lib/db.ts ./lib/db.ts
+COPY lib/mobility ./lib/mobility
+COPY content/network ./content/network
+CMD ["node", "--version"]
+
 FROM base AS runner
 ENV NODE_ENV=production
 ENV PORT=3000
@@ -35,13 +45,3 @@ HEALTHCHECK --interval=30s --timeout=15s --start-period=45s --retries=5 \
   CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
 CMD ["node", "server.js"]
-
-FROM base AS tools
-ENV NODE_ENV=development
-COPY --from=deps /app/node_modules ./node_modules
-COPY package.json package-lock.json ./
-COPY scripts ./scripts
-COPY lib/db.ts ./lib/db.ts
-COPY lib/mobility ./lib/mobility
-COPY content/network ./content/network
-CMD ["node", "--version"]
