@@ -26,6 +26,7 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/lib/agent/embeddings.json ./lib/agent/embeddings.json
+COPY --from=builder --chown=nextjs:nodejs /app/scripts/email-worker.mjs ./scripts/email-worker.mjs
 
 USER nextjs
 EXPOSE 3000

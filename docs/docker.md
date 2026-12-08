@@ -6,6 +6,7 @@
 |---|---|---|
 | `db` | `postgres:18-alpine` | Base métier, checkpoints et données |
 | `app` | `casamove-app` | Next.js standalone sur le port 3000 |
+| `email-worker` | `casamove-app` | Synchronise Gmail toutes les 60 s via l’API interne |
 | `seed` | `casamove-seed` | Charge les dossiers, comptes et abonnements de démonstration |
 
 `compose.yaml` déclare un volume nommé `postgres_data` monté sur `/var/lib/postgresql`. PostgreSQL 18 utilise un répertoire versionné (`/var/lib/postgresql/18/docker`) et le volume doit cibler le parent. Un montage sur `/var/lib/postgresql/data` ne persiste pas correctement.
@@ -19,7 +20,9 @@
 3. `builder` : `npm run build`, sortie `standalone`.
 4. `runner` : serveur seul, utilisateur non-root `nextjs`, healthcheck intégré.
 
-Le runtime copie `.next/standalone`, `.next/static` et `lib/agent/embeddings.json`. Les 51 vecteurs sont donc disponibles même si le tracing de Next oublie le fichier JSON.
+Le runtime copie `.next/standalone`, `.next/static`, `lib/agent/embeddings.json` et `scripts/email-worker.mjs`. Les 54 vecteurs sont donc disponibles même si le tracing de Next oublie le fichier JSON.
+
+Le service `email-worker` réutilise l’image `casamove-app` avec la commande `node scripts/email-worker.mjs`. Il attend que `app` soit healthy, puis appelle `POST /api/email/sync` avec `EMAIL_SYNC_SECRET`. Sans clé Composio, il tourne mais ne traite aucun email.
 
 Une étape `tools` existe pour le seed. Elle embarque `node_modules`, `scripts/` et `lib/db.ts`, sans le build Next.
 
@@ -37,6 +40,8 @@ Sans fichier d'environnement, les valeurs par défaut fonctionnent pour une dém
 docker compose up -d --build
 docker compose run --rm seed
 ```
+
+Le service `email-worker` démarre avec `app`. Il utilise `EMAIL_SYNC_SECRET` et `EMAIL_SYNC_INTERVAL_SECONDS`. Sans `COMPOSIO_CONSUMER_KEY`, il tourne mais ignore Gmail. Pour l’activer, renseigner la clé `ck_...` dans `.env.docker` et reconstruire `app`.
 
 Le seed est idempotent :
 
@@ -60,6 +65,13 @@ Le seed est idempotent :
 | `EMBEDDINGS_ENABLED` | `true` | Coupe le retrieval dense |
 | `RENEWAL_AUTO` | `true` | Relance automatique des abonnements |
 | `COOKIE_SECURE` | `false` | À passer à `true` derrière HTTPS |
+| `COMPOSIO_CONSUMER_KEY` | vide | Clé `ck_...` du MCP Connect pour Gmail |
+| `COMPOSIO_API_KEY` | vide | Clé projet `ak_...` si mode projet |
+| `COMPOSIO_USER_ID` | vide | Utilisateur Composio en mode projet |
+| `COMPOSIO_MCP_URL` | `https://connect.composio.dev/mcp` | Endpoint MCP consumer |
+| `EMAIL_SELF_ADDRESS` | `linka.reclamation@gmail.com` | Boîte de réclamation |
+| `EMAIL_SYNC_SECRET` | `local-email-sync` | Secret partagé app / worker |
+| `EMAIL_SYNC_INTERVAL_SECONDS` | `60` | Fréquence du worker |
 
 Les variables `POSTGRES_*` du poste ne sont pas utilisées. Le projet utilise `CASAMOVE_DB_*` pour éviter les collisions avec un Postgres local.
 
@@ -94,17 +106,17 @@ docker compose exec -T db psql -U casamove -d casamove < casamove.sql
 
 `GET /api/health` est public, exécute les migrations et vérifie `SELECT 1`. Il renvoie `200` avec `{"status":"ok"}` ou `503` avec `{"status":"degraded"}`. C'est l'endpoint du healthcheck Docker.
 
-Vérifications effectuées le 25 novembre 2026 :
+Vérifications effectuées le 8 décembre 2026 :
 
 | Contrôle | Résultat |
 |---|---|
-| Build des deux images | OK |
+| Build de l’image `casamove-app` | OK |
 | `db` et `app` healthy | OK |
+| `email-worker` | Up, sync HTTP 200 |
 | Seed 24 dossiers | OK |
-| Console admin | 24 dossiers, VoC 4.4/5, lignes 6/6/6/6 |
-| Chat RAG | Réponse tarifs sourcée sur la fiche `fares` |
-| Relance automatique | 1 signal après redémarrage |
-| Embeddings | 51 vecteurs chargés |
+| Console admin | Thème Linka, 25 dossiers |
+| Gmail | `configured: true`, 0 erreur |
+| Embeddings | 54 vecteurs chargés |
 
 ## 7. Production
 
@@ -124,3 +136,5 @@ Vérifications effectuées le 25 novembre 2026 :
 | `Invalid URL` au démarrage | Mot de passe non encodé dans `CASAMOVE_DATABASE_URL` | Utiliser un mot de passe URL-safe |
 | Health `503` | Postgres pas prêt ou schéma en erreur | Vérifier `docker compose logs db` |
 | Pas de réponse LLM | `NVIDIA_API_KEY` absente | Le lexical prend le relais, ou renseigner la clé |
+| `email-worker` en boucle `configured:false` | `COMPOSIO_CONSUMER_KEY` absente | Renseigner la clé `ck_...` dans `.env.docker` |
+| `email-worker` répond 403 | `EMAIL_SYNC_SECRET` différent entre `app` et le worker | Utiliser le même secret dans les deux services |

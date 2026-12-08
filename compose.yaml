@@ -21,6 +21,7 @@ services:
     restart: unless-stopped
 
   app:
+    image: casamove-app
     build:
       context: .
       target: runner
@@ -36,6 +37,16 @@ services:
       MONITOR_OUTPUT_PRICE_PER_1M: ${MONITOR_OUTPUT_PRICE_PER_1M:-0.6}
       RENEWAL_AUTO: ${RENEWAL_AUTO:-true}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      COMPOSIO_CONSUMER_KEY: ${COMPOSIO_CONSUMER_KEY:-}
+      COMPOSIO_API_KEY: ${COMPOSIO_API_KEY:-}
+      COMPOSIO_PROJECT_API_KEY: ${COMPOSIO_PROJECT_API_KEY:-}
+      COMPOSIO_USER_ID: ${COMPOSIO_USER_ID:-}
+      COMPOSIO_MCP_URL: ${COMPOSIO_MCP_URL:-https://connect.composio.dev/mcp}
+      EMAIL_SELF_ADDRESS: ${EMAIL_SELF_ADDRESS:-linka.reclamation@gmail.com}
+      EMAIL_AUTO_ACK: ${EMAIL_AUTO_ACK:-true}
+      EMAIL_MAX_AGE_DAYS: ${EMAIL_MAX_AGE_DAYS:-7}
+      EMAIL_BATCH_SIZE: ${EMAIL_BATCH_SIZE:-10}
+      EMAIL_SYNC_SECRET: ${EMAIL_SYNC_SECRET:-local-email-sync}
     ports:
       - "${APP_PORT:-3000}:3000"
     depends_on:
@@ -53,6 +64,21 @@ services:
       timeout: 15s
       start_period: 45s
       retries: 5
+    init: true
+    restart: unless-stopped
+
+  email-worker:
+    image: casamove-app
+    command: ["node", "scripts/email-worker.mjs"]
+    environment:
+      APP_URL: http://app:3000
+      EMAIL_SYNC_SECRET: ${EMAIL_SYNC_SECRET:-local-email-sync}
+      EMAIL_SYNC_INTERVAL_SECONDS: ${EMAIL_SYNC_INTERVAL_SECONDS:-60}
+    depends_on:
+      app:
+        condition: service_healthy
+    healthcheck:
+      disable: true
     init: true
     restart: unless-stopped
 
