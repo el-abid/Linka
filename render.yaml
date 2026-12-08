@@ -1,0 +1,43 @@
+services:
+  - type: web
+    name: casamove-linka
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: LLM_ENABLED
+        value: "true"
+      - key: EMBEDDINGS_ENABLED
+        value: "true"
+      - key: RENEWAL_AUTO
+        value: "true"
+      - key: MONITOR_INPUT_PRICE_PER_1M
+        value: "0.2"
+      - key: MONITOR_OUTPUT_PRICE_PER_1M
+        value: "0.6"
+      - key: COMPOSIO_MCP_URL
+        value: https://connect.composio.dev/mcp
+      - key: EMAIL_SELF_ADDRESS
+        value: linka.reclamation@gmail.com
+      - key: EMAIL_AUTO_ACK
+        value: "true"
+      - key: EMAIL_MAX_AGE_DAYS
+        value: "7"
+      - key: EMAIL_BATCH_SIZE
+        value: "10"
+      - key: CASAMOVE_DATABASE_URL
+        sync: false
+      - key: NVIDIA_API_KEY
+        sync: false
+      - key: COMPOSIO_CONSUMER_KEY
+        sync: false
+      - key: EMAIL_SYNC_SECRET
+        sync: false
