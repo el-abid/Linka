@@ -631,7 +631,12 @@
 }
 .mob-route-result {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
+  min-width: 0;
+}
+.mob-route-result > * {
+  min-width: 0;
 }
 .mob-route-metrics {
   display: flex;
@@ -686,6 +691,7 @@
 }
 .mob-map {
   min-width: 0;
+  max-width: 100%;
   background: white;
   border: 1px solid var(--mob-border);
   border-radius: 15px;
@@ -716,6 +722,7 @@
 }
 .mob-map-viewport {
   overflow: auto;
+  max-width: 100%;
   background-color: #edf3f8;
   background-image: radial-gradient(#a8bbce70 1px, transparent 1px);
   background-size: 16px 16px;
