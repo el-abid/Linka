@@ -1,3 +1,8 @@
+databases:
+  - name: casamove-db
+    plan: free
+    region: frankfurt
+
 services:
   - type: web
     name: casamove-linka
@@ -34,7 +39,9 @@ services:
       - key: EMAIL_BATCH_SIZE
         value: "10"
       - key: CASAMOVE_DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: casamove-db
+          property: connectionString
       - key: NVIDIA_API_KEY
         sync: false
       - key: COMPOSIO_CONSUMER_KEY
